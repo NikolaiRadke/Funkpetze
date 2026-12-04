@@ -1,0 +1,6 @@
+Entwicklungswerkzeuge der Funkpetze (für Nutzer nicht nötig)
+
+petze_messung.py      rohe I/Q-Aufnahmen über die serielle Schnittstelle (ESP-SDR-Protokoll)
+petze_geraetetest.py  Messdaten für die Kalibrierung des Gerätetests (Befehl OXOCOLS)
+
+Beide brauchen nur pyserial und die Oxocard am USB-Anschluss (460800 Baud).

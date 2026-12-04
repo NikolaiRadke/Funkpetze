@@ -1,0 +1,210 @@
+# Funkpetze
+
+**A radio snitch for the Oxocard Connect: does this device transmit, and where is the transmitter?**
+
+Funkpetze turns the ESP32 in an [Oxocard Connect](https://oxocard.ch) into a small radio detector, with no
+extra hardware. It builds on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr), which uses an undocumented debug
+path of the ESP32's own Wi-Fi/Bluetooth receiver to capture raw I/Q samples. Funkpetze adds its own display
+interface on top, so everything runs on the Oxocard itself, without a PC.
+
+![All screens](docs/funkpetze/00_overview.png)
+
+## What it does
+
+| | |
+|---|---|
+| **Spectrum** | DECT (1879–1901 MHz) and the whole 2.4 GHz band (2400–2484 MHz) with a waterfall |
+| **Locate** | Pick a peak and follow its level, like a metal detector |
+| **Bluetooth** | List of BLE devices, with an alarm for trackers that are separated from their owner (AirTag & co.) |
+| **Bluetooth locate** | Distance level and "warmer/colder" for one device |
+| **Device test** | Switch a device on, off and on again: Funkpetze tells you whether it transmits |
+
+The interface is available in English and German.
+
+## Hardware
+
+Only an **Oxocard Connect** (ESP32-PICO-V3, 240 × 240 display, joystick, USB). Nothing to solder, no add-ons.
+
+## Flashing
+
+Download `funkpetze-oxocard-1.0.bin` from the [releases](../../releases). It is a complete image and
+goes to address **0x0**.
+
+**In the browser** (Chrome, Edge or Firefox with Web Serial):
+open [esptool-js](https://espressif.github.io/esptool-js/), connect, set the flash address to `0x0`,
+select the file and press *Program*.
+
+**On the command line:**
+
+    pipx install esptool
+    esptool --chip esp32 --port /dev/ttyUSB0 write-flash 0x0 funkpetze-oxocard-1.0.bin
+
+Old distribution packages of esptool (version 2.x) do not recognise the Oxocard's ESP32 revision, so use a
+current version. If the display stays dark after flashing, unplug the Oxocard and plug it in again.
+
+## Operation
+
+All pages lie on a circle: **Start → DECT → 2.4 GHz → Bluetooth → Device test → Start**.
+Left/right switches pages.
+
+### Start and info
+
+| | |
+|---|---|
+| ![Start](docs/funkpetze/01_start.png) | ![Info](docs/funkpetze/02_info.png) |
+| Up/down changes the language, center shows the info page. | Author, project page, free memory. |
+
+The language choice is stored in flash and survives a restart.
+
+### Spectrum: DECT and 2.4 GHz
+
+| | |
+|---|---|
+| ![DECT](docs/funkpetze/03_dect_spectrum.png) | ![2.4 GHz](docs/funkpetze/04_24ghz_spectrum.png) |
+| DECT base station (cordless phone) | Wi-Fi channels in the 2.4 GHz band |
+
+The upper part shows the current spectrum with a peak-hold line, the lower part a waterfall over time.
+The bottom line names the strongest peak and how far it rises above the noise floor (dB).
+
+- **Up/down:** receiver gain (`G40` in the header). 40 is a good default; higher values overload near strong
+  transmitters.
+- **Center, long:** overview of both bands.
+
+### Locate a transmitter
+
+| | |
+|---|---|
+| ![Pick peak](docs/funkpetze/05_pick_peak.png) | ![Locate](docs/funkpetze/06_locate.png) |
+| Center: a marker jumps to the strongest peak; left/right moves it from peak to peak. | Center again: only this frequency is shown, as a large level bar with a maximum mark. |
+
+Walk around slowly: the bar grows as you approach the transmitter. Center returns to the spectrum.
+
+### Bluetooth
+
+| | |
+|---|---|
+| ![Bluetooth list](docs/funkpetze/07_bluetooth_list.png) | ![Bluetooth locate](docs/funkpetze/08_bluetooth_locate.png) |
+| Devices sorted by alarm, then by signal strength. | Center: select (up/down), center again: locate. |
+
+The bars in front of each device show the distance level. Devices that have been silent for 5 seconds turn
+grey and move to the end; after 30 seconds they disappear.
+
+**Tracker alarm**
+
+| Color | Meaning |
+|---|---|
+| **red** | AirTag or Find My accessory **separated from its owner**, or a Google Find Hub tracker in protection mode. This is the case for a tracker that someone has slipped into your bag or car. |
+| **yellow** | Tile or Samsung SmartTag. Recognised as a tracker, but their state cannot be read. |
+| white | everything else, including AirTags near their owner, iPhones, Macs and headphones |
+
+A tracker only reports "separated" after it has been away from its owner for a while (Apple: about
+15 minutes). Neighbours' devices are visible too: in an apartment building, red does not automatically mean
+that the tracker is meant for you. Locate it.
+
+**Bluetooth locate** shows a distance level instead of a raw number:
+
+| Level | Signal | Rough meaning |
+|---|---|---|
+| HERE! | from −48 dBm | within reach |
+| CLOSE | −60 to −48 dBm | about a metre |
+| NEAR | −70 to −60 dBm | a few metres |
+| MEDIUM | −85 to −70 dBm | in the room or next door |
+| FAR | below −85 dBm | far away or behind walls |
+
+Below it, **warmer/colder** compares the last few seconds with the ones before. That is what helps while
+searching. Bluetooth levels jump by 5–10 dB just by turning the device or your body. To find the direction,
+hold the Funkpetze against your chest and turn slowly: your body shields about 10 dB, so the signal is weakest
+when the transmitter is behind you.
+
+### Device test: "Does this device transmit?"
+
+| | | |
+|---|---|---|
+| ![Start](docs/funkpetze/09_device_test_start.png) | ![Switch off](docs/funkpetze/10_device_test_switch_off.png) | ![Result](docs/funkpetze/11_device_test_result.png) |
+
+1. Place the Funkpetze **right next to** the device (within 30 cm) and switch the device on. Center.
+2. Funkpetze measures and tells you when it has enough data. Switch the device **off** (pull the plug). Center.
+3. Switch it **on** again, wait until it is running, center.
+4. Result: **TRANSMITS if ON** with the band (DECT or 2.4 GHz), or **no difference**.
+
+Each measurement takes at least 10 seconds; the first one extends itself up to 30 seconds if the device only
+transmits now and then. Funkpetze only reports a finding if the signal follows your switching in all three
+steps. A neighbour who happens to transmit during one of them does not count.
+
+Tips:
+
+- Switch **only one device** at a time. Funkpetze detects a reaction to your switching, not the device itself.
+- **Use the device** while it is on. A phone that only plays a video receives almost all the time and
+  transmits very little; a Wi-Fi hotspot or a running camera transmits constantly.
+- **Does it transmit in standby?** Use standby for the "on" steps and pull the plug for "off".
+
+## Limits
+
+- **Frequency range:** about 1.84–2.65 GHz. 5 GHz Wi-Fi, LTE/5G and sub-GHz radio (433/868 MHz) are out of
+  reach of the ESP32.
+- **Sampling:** the ESP32 listens in short snapshots, only a small fraction of the time per channel. Devices
+  that transmit rarely and briefly can be missed.
+- **Strong signals nearby** produce ghost images at other frequencies of the same band, and even in the DECT
+  view. That is why the device test names only the band, not an exact frequency.
+- **Bluetooth Classic** (audio streaming to speakers and headphones) is not listed. It does show up in the
+  2.4 GHz spectrum as short, scattered dots, and the device test detects it.
+- **Bluetooth addresses** of phones and computers change about every 15 minutes for privacy. When locating,
+  the device may then disappear ("GONE"); select it again. Separated trackers keep their address for about a
+  day.
+- The distance levels are rough guides; they depend on the transmit power of the device.
+
+**Funkpetze transmits a little.** To learn device names, the Bluetooth page sends short scan requests with a
+random address. Everything else is receive-only.
+
+## Using a PC
+
+The ESP-SDR serial protocol remains available. As soon as a PC sends commands, the display shows
+"PC connection" and the PC controls the radio; the display returns 5 seconds after the last command. The
+Oxocard's USB serial chip (CH341) loses data at the usual 2 Mbaud, so Funkpetze runs at **460800 baud**.
+The PC software has to be set to this rate.
+
+## Building from source
+
+Funkpetze is a fork of ESP-SDR. You need ESP-IDF at commit `25fe69f946311abdaf9ad56591f25fedbc20ac98`.
+
+    git submodule update --init
+    IDF_COMPONENT_MANAGER=0 idf.py -B build-oxo -DIDF_TARGET=esp32 \
+      -DSDKCONFIG=build-oxo/sdkconfig -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.oxocard build
+
+Single image for flashing at 0x0:
+
+    cd build-oxo
+    esptool --chip esp32 merge-bin -o funkpetze-oxocard.bin --flash-mode dio --flash-size 2MB \
+      --flash-freq 40m 0x1000 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin \
+      0x10000 esp_sdr.bin
+
+Where to find things:
+
+| Path | Content |
+|---|---|
+| `main/oxocard/oxo_ui.c` | User interface, signal processing, locate, device test |
+| `main/oxocard/oxo_ble.c` | Bluetooth scan and tracker detection |
+| `main/oxocard/oxo_text.h` | All texts, one column per language |
+| `main/oxocard/oxo_lcd.c` | Display driver (ST7789) and fonts |
+| `main/oxocard/tools/` | Measurement scripts used to calibrate the device test |
+| `sdkconfig.defaults.oxocard` | Build configuration (460800 baud, BLE, memory) |
+
+Changes to the original ESP-SDR outside `main/oxocard/` are guarded by `CONFIG_ESP_SDR_OXOCARD`.
+The original ESP-SDR documentation is in [docs/ESP-SDR-README.md](docs/ESP-SDR-README.md).
+
+### Adding a language
+
+Add a column to every line in `main/oxocard/oxo_text.h`, extend the table in `oxo_text.c` and add the
+language to `LANGS`. One line holds 17 characters in normal text and 8 in large text. The font contains ASCII,
+äöüÄÖÜß and °; other characters (é, ñ …) must first be added with `main/oxocard/mkfont.py` and `mkfont2.py`.
+
+## Credits and license
+
+- **Funkpetze:** Nikolai Radke
+- **ESP-SDR:** [ESPARGOS project](https://espargos.net/espsdr/), on which all reception is based.
+  Funkpetze is based on ESP-SDR commit `3ab3b65`.
+- **Display fonts:** bitmaps generated from DejaVu Sans Mono (DejaVu fonts license)
+
+Like ESP-SDR, Funkpetze is licensed under the **GNU General Public License, version 3 or later**
+(`GPL-3.0-or-later`), see [LICENSE](LICENSE). Third-party code keeps its own license, including the
+Apache-2.0 ESP-IDF and ESP-DSP code.
