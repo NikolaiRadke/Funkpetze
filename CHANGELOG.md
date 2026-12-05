@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.1 (05.12.2026)
+
+- Both CPU cores in use: the display is drawn on one core while the other keeps measuring.
+- Faster measurement: 2.4 GHz frame time 103 → 57 ms, listening time nearly doubled.
+- PSRAM (2 MB) and 8 MB flash of the Oxocard Connect are used.
+- DECT is built from two segments (1882/1902 MHz). This removes an artificial noise block that looked like DECT traffic between 1879 and 1895 MHz and improves locating on DECT.
+- Fixed: humps in the 2.4 GHz view after visiting the Bluetooth page.
+- Calmer footer: the strongest peak is updated at most every 0.5 s.
+- Developer page with timing values (Start → Center → Down).
+
+## 1.0 (04.12.2026)
+
+- First release: DECT and 2.4 GHz spectrum with waterfall, picking and locating a peak, Bluetooth list and locating with tracker detection, device test (on/off/on), German and English.
+- Start screen with mascot (05.12.2026).
