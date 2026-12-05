@@ -8,6 +8,10 @@
 #include "esp_lcd_io_spi.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
+#include "esp_rom_sys.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/semphr.h"
 #include "esp_lcd_panel_st7789.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -34,6 +38,8 @@
 #define LCD_SPI_HZ 40000000
 
 static esp_lcd_panel_handle_t panel;
+static SemaphoreHandle_t job_free, job_ready, rf_mutex; /* Zeichnen auf Kern 0, siehe unten */
+static void render_task(void *arg);
 static uint16_t *strip, *strips[2]; /* zwei Streifen: einer wird gefüllt, der andere gesendet */
 static SemaphoreHandle_t done;
 
@@ -94,6 +100,11 @@ bool lcd_init(void) {
         esp_lcd_panel_draw_bitmap(panel, 0, y, LCD_W, y + STRIP, strip);
         xSemaphoreTake(done, portMAX_DELAY);
     }
+    job_free = xSemaphoreCreateBinary();
+    job_ready = xSemaphoreCreateBinary();
+    rf_mutex = xSemaphoreCreateMutex();
+    xSemaphoreGive(job_free);
+    xTaskCreatePinnedToCore(render_task, "lcd", 3072, NULL, 1, NULL, 0);
     esp_lcd_panel_disp_on_off(panel, true);
     /* Hintergrundlicht ohne PWM: dauerhaft an, damit es nicht ins Spektrum streut. */
     gpio_set_level(PIN_BL, 1);
@@ -149,23 +160,92 @@ static void text_row(uint16_t *row, int y, const lcd_text_t *t) {
     }
 }
 
-void lcd_render(lcd_row_fn fill, void *ctx, const lcd_text_t *texts, int count) {
+/* ---- Zeichnen auf Kern 0 ----
+ * Die Messung (Kern 1) übergibt einen Zeichenauftrag und misst weiter; ein eigener Task auf
+ * Kern 0 füllt die Streifen und schickt sie zum Display. Der Auftrag bringt eine Kopie der
+ * Texte mit. Während eines Mitschnitts läuft kein SPI-Takt: Mitschnitt und Streifen-
+ * übertragung teilen sich den Riegel rf_mutex (lcd_rf_lock/unlock). */
+#define MAX_TEXTS 24
+typedef struct {
+    lcd_row_fn fill;
+    void *ctx;
+    lcd_text_t texts[MAX_TEXTS];
+    int count;
+} job_t;
+static job_t job;
+
+/* Die Messung meldet ihren Wunsch an (rf_want). Das Zeichnen gibt den Riegel nach jedem
+ * Streifen frei; wartet die Messung, lässt es ihr den Vortritt, statt sofort wieder
+ * zuzugreifen. Sonst bekäme die Messung den Riegel erst nach dem ganzen Bild. */
+static volatile bool rf_want;
+void lcd_rf_lock(void) {
+    if (!rf_mutex) return;
+    rf_want = true;
+    xSemaphoreTake(rf_mutex, portMAX_DELAY);
+}
+void lcd_rf_unlock(void) {
+    if (!rf_mutex) return;
+    rf_want = false;
+    xSemaphoreGive(rf_mutex);
+}
+static void spi_lock(void) {
+    while (rf_want && xSemaphoreGetMutexHolder(rf_mutex) == NULL) esp_rom_delay_us(2);
+    xSemaphoreTake(rf_mutex, portMAX_DELAY);
+}
+static void spi_unlock(void) {
+    xSemaphoreGive(rf_mutex);
+}
+
+static void render_now(const job_t *j) {
     /* Abwechselnd zwei Streifenpuffer: Während der eine per DMA zum Display läuft, wird der
-     * nächste berechnet. Am Ende wird auf den letzten gewartet: Während der nächsten
-     * Funkmessung darf kein SPI-Takt laufen. */
+     * nächste berechnet. Die Übertragung hält den Funk-Riegel. */
     bool busy = false;
     for (int y0 = 0, k = 0; y0 < LCD_H; y0 += STRIP, k ^= 1) {
         uint16_t *buf = strips[k];
         for (int r = 0; r < STRIP; r++) {
             uint16_t *row = buf + r * LCD_W;
             int y = y0 + r;
-            fill(row, y, ctx);
-            for (int t = 0; t < count; t++) text_row(row, y, &texts[t]);
+            j->fill(row, y, j->ctx);
+            for (int t = 0; t < j->count; t++) text_row(row, y, &j->texts[t]);
             for (int x = 0; x < LCD_W; x++) row[x] = (uint16_t)((row[x] >> 8) | (row[x] << 8));
         }
-        if (busy) xSemaphoreTake(done, portMAX_DELAY); /* vorigen Streifen abwarten */
+        if (busy) {
+            xSemaphoreTake(done, portMAX_DELAY); /* vorigen Streifen abwarten */
+            spi_unlock();
+        }
+        spi_lock();
         esp_lcd_panel_draw_bitmap(panel, 0, y0, LCD_W, y0 + STRIP, buf);
         busy = true;
     }
-    if (busy) xSemaphoreTake(done, portMAX_DELAY);
+    if (busy) {
+        xSemaphoreTake(done, portMAX_DELAY);
+        spi_unlock();
+    }
+}
+
+static void render_task(void *arg) {
+    for (;;) {
+        xSemaphoreTake(job_ready, portMAX_DELAY);
+        render_now(&job);
+        xSemaphoreGive(job_free);
+    }
+}
+
+void lcd_render_async(lcd_row_fn fill, void *ctx, const lcd_text_t *texts, int count) {
+    xSemaphoreTake(job_free, portMAX_DELAY); /* voriger Auftrag fertig */
+    job.fill = fill;
+    job.ctx = ctx;
+    job.count = count > MAX_TEXTS ? MAX_TEXTS : count < 0 ? 0 : count;
+    if (job.count) memcpy(job.texts, texts, job.count * sizeof(lcd_text_t));
+    xSemaphoreGive(job_ready);
+}
+
+void lcd_wait(void) {
+    xSemaphoreTake(job_free, portMAX_DELAY);
+    xSemaphoreGive(job_free);
+}
+
+void lcd_render(lcd_row_fn fill, void *ctx, const lcd_text_t *texts, int count) {
+    lcd_render_async(fill, ctx, texts, count);
+    lcd_wait();
 }

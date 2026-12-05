@@ -51,6 +51,9 @@
  * 1.0: Schneller: Display mit zwei Streifenpuffern (45 -> 31 ms), eine Kalibrierung für das
  *      ganze 2,4-GHz-Band (Umstimmen 69 -> 3 ms), Gleichanteil je FFT-Block abgezogen.
  *      Entwicklerseite mit Messzeiten: Startseite, Mitte (Info), dann runter.
+ * 1.0: Fußzeile im Spektrum ruhiger: neue Spitze höchstens alle 0,5 s, „ruhig“ erst nach 2 s.
+ * 1.0: Zwei Kerne: Spektrum und Peilen werden auf Kern 0 gezeichnet, während Kern 1 schon
+ *      weitermisst; SPI-Übertragung und Mitschnitt schließen sich gegenseitig aus.
  * 1.0: Beim Verlassen der Bluetooth-Seite Bluetooth ganz aus und WLAN-Treiber neu: beseitigt
  *      den Gleichspannungsversatz (Hügel an den Abschnittsmitten), den es seit 2.6 gab.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
@@ -279,7 +282,10 @@ static bool measure(const band_t *b, int count) {
     for (int j = 0; j < count; j++) {
         const uint32_t *w;
         int64_t t = prof_t0();
-        if (!oxo_radio_capture(CAP_SAMPLES, b->rate, &w)) return false;
+        lcd_rf_lock(); /* kein SPI-Takt während des Mitschnitts */
+        bool ok = oxo_radio_capture(CAP_SAMPLES, b->rate, &w);
+        lcd_rf_unlock();
+        if (!ok) return false;
         int64_t t2 = esp_timer_get_time();
         process_capture(w);
         prof_cur.cap += t2 - t;
@@ -544,6 +550,7 @@ static int next_peak(int from, int dir) {
 }
 
 static void draw_spectrum(void) {
+    lcd_wait(); /* voriges Bild fertig, bevor Spur und Wasserfall weiterrücken */
     const view_t *b = &bands[sel];
     uint8_t f = median_cols();
     frame_count++;
@@ -576,14 +583,40 @@ static void draw_spectrum(void) {
         text(4, FOOT_Y + 2, 2, C_MARK, s);
         snprintf(s, sizeof(s), "%+d", (level_col(mark_x) - floor_code) / 2);
         text_right(LCD_W - 4, FOOT_Y + 2, 2, C_MARK, s);
-    } else if (excess >= 6) {
-        fmt_mhz(s, sizeof(s), col_khz(b, pk));
-        text(4, FOOT_Y + 2, 2, C_TEXT, s);
-        snprintf(s, sizeof(s), "+%d", excess);
-        text_right(LCD_W - 4, FOOT_Y + 2, 2, excess >= 15 ? RGB(255, 80, 60) : C_ACCENT, s);
-    } else
-        text(4, FOOT_Y + 2, 2, C_DIM, TR(S_QUIET));
-    lcd_render(spectrum_row, NULL, texts, ntext);
+    } else {
+        /* Fußzeile lesbar halten: höchstens alle 0,5 s neu, dazwischen die stärkste Spitze
+         * merken; „ruhig“ erst, wenn 2 s lang nichts über der Schwelle lag. */
+        static int64_t foot_next, foot_seen;
+        static int foot_khz, foot_db = -1, best_khz, best_db = -1, foot_sel = -1;
+        int64_t now = esp_timer_get_time();
+        if (foot_sel != sel) { /* andere Ansicht: alte Anzeige verwerfen */
+            foot_sel = sel;
+            foot_db = best_db = -1;
+            foot_seen = foot_next = 0;
+        }
+        if (excess >= 6 && excess > best_db) {
+            best_db = excess;
+            best_khz = col_khz(b, pk);
+        }
+        if (now >= foot_next) {
+            if (best_db >= 0) {
+                foot_db = best_db;
+                foot_khz = best_khz;
+                foot_seen = now;
+            } else if (now - foot_seen > 2000000)
+                foot_db = -1;
+            best_db = -1;
+            foot_next = now + 500000;
+        }
+        if (foot_db >= 0) {
+            fmt_mhz(s, sizeof(s), foot_khz);
+            text(4, FOOT_Y + 2, 2, C_TEXT, s);
+            snprintf(s, sizeof(s), "+%d", foot_db);
+            text_right(LCD_W - 4, FOOT_Y + 2, 2, foot_db >= 15 ? RGB(255, 80, 60) : C_ACCENT, s);
+        } else
+            text(4, FOOT_Y + 2, 2, C_DIM, TR(S_QUIET));
+    }
+    lcd_render_async(spectrum_row, NULL, texts, ntext); /* zeichnet auf Kern 0, Messung läuft weiter */
 }
 
 #define OV_Y 32
@@ -632,6 +665,7 @@ static void lock_row(uint16_t *row, int y, void *ctx) {
 }
 
 static void draw_lock(void) {
+    lcd_wait();
     uint8_t f = median_code();
     floor_code = floor_code < 0 ? f : (floor_code * 7 + f + 4) / 8;
     /* ±0,6 MHz um die Peilfrequenz (bei 40 MS/s sind das ±4 Bins) */
@@ -652,7 +686,7 @@ static void draw_lock(void) {
     snprintf(s, sizeof(s), "max %+d", lock_max / 2);
     text_center(175, 2, C_DIM, s);
     text(4, FOOT_Y + 2, 2, C_DIM, TR(S_BACK));
-    lcd_render(lock_row, NULL, texts, ntext);
+    lcd_render_async(lock_row, NULL, texts, ntext);
 }
 
 static void overview_row(uint16_t *row, int y, void *ctx) {
@@ -1519,5 +1553,5 @@ void oxo_ui_start(void) {
     gpio_config(&in);
     events = xQueueCreate(8, 1);
     xTaskCreate(joy_task, "joy", 2048, NULL, 2, NULL);
-    xTaskCreate(ui_task, "ui", 6144, NULL, 1, NULL); /* gemessen ~4 kB Bedarf */
+    xTaskCreatePinnedToCore(ui_task, "ui", 6144, NULL, 1, NULL, 1); /* Messung auf Kern 1, Zeichnen auf Kern 0 */
 }

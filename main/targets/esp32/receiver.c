@@ -332,9 +332,11 @@ void oxo_radio_defaults(void) {
 void oxo_reply(const char *text, int length) {
     burst_serial_send(text, length);
 }
+void lcd_wait(void); /* oxo_lcd.c */
 static void oxo_command(char *line) {
     oxo_host_seen_us = esp_timer_get_time();
     xSemaphoreTake(oxo_radio_lock, portMAX_DELAY);
+    lcd_wait(); /* ein noch laufendes Bild (Kern 0) fertig zeichnen lassen: kein SPI-Takt beim Mitschnitt */
     if (!oxo_ui_command(line)) command(line);
     oxo_host_seen_us = esp_timer_get_time();
     xSemaphoreGive(oxo_radio_lock);

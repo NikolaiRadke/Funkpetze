@@ -23,7 +23,13 @@ typedef void (*lcd_row_fn)(uint16_t *row, int y, void *ctx);
 
 bool lcd_init(void);
 /* Zeichnet den ganzen Schirm: Hintergrund per Zeilenfunktion, darüber Texte.
- * Kehrt erst zurück, wenn alle SPI-Übertragungen beendet sind (wichtig: der
- * SPI-Takt stört sonst die Funkmessung). */
+ * Kehrt erst zurück, wenn alle SPI-Übertragungen beendet sind. */
 void lcd_render(lcd_row_fn row, void *ctx, const lcd_text_t *texts, int count);
+/* Wie lcd_render, kehrt aber sofort zurück; gezeichnet wird auf Kern 0. Wer danach Daten
+ * ändert, die die Zeilenfunktion liest, ruft vorher lcd_wait(). Texte werden kopiert. */
+void lcd_render_async(lcd_row_fn row, void *ctx, const lcd_text_t *texts, int count);
+void lcd_wait(void);
+/* Riegel zwischen Funkmessung und SPI-Übertragung */
+void lcd_rf_lock(void);
+void lcd_rf_unlock(void);
 int lcd_text_width(const char *s, int scale);
