@@ -38,6 +38,9 @@ goes to address **0x0**.
 open [esptool-js](https://espressif.github.io/esptool-js/), connect, set the flash address to `0x0`,
 select the file and press *Program*.
 
+You can reinstall the **Oxocard firmware** here:  
+[https://oxocard.github.io/oxocard-firmware](https://oxocard.github.io/oxocard-firmware/)  
+  
 **On the command line:**
 
     pipx install esptool
