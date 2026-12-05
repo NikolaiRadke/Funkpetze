@@ -169,9 +169,8 @@ static void tune_rx(unsigned mhz) {
 #if CONFIG_ESP_SDR_OXOCARD
     /* Die 2,4-GHz-Ansicht stimmt fünf Abschnitte nacheinander ab; jede Kalibrierung kostet
      * ~14 ms. Im ganzen Band einmal in der Mitte kalibrieren und das Ergebnis behalten;
-     * den verbleibenden Gleichanteil zieht die Oberfläche je FFT-Block ab. (Nach einem Besuch
-     * der Bluetooth-Seite zeigen sich Hügel an den Abschnittsmitten; das war schon mit
-     * Kalibrierung je Abschnitt so und ist eine offene Baustelle.) */
+     * den verbleibenden Gleichanteil zieht die Oberfläche je FFT-Block ab. (Den Versatz, den
+     * Bluetooth hinterlässt, beseitigt oxo_radio_after_bt beim Verlassen der Bluetooth-Seite.) */
     if (mhz >= 2400 && mhz <= 2500) cal_mhz = 2442;
 #endif
     if (calibrated_mhz != cal_mhz || rx_recalibration_stale()) {
@@ -297,6 +296,22 @@ void oxo_radio_release(void) {
     rx_ready = false;
     calibrated_mhz = 0; /* der PHY-Neustart verwirft auch die Kalibrierung */
     esp_phy_load_cal_and_init();
+}
+void oxo_radio_after_bt(void) {
+    /* Nach Bluetooth wieder SDR: Der erste Bluetooth-Start hinterlässt im Empfänger einen
+     * festen Gleichspannungsversatz (gemessen I +12, Q -6 Stufen statt ~0), im 2,4-GHz-Bild
+     * Hügel an jeder Abschnittsmitte. Weder Neuladen der PHY noch Kalibrieren helfen; ein
+     * Neustart des WLAN-Treibers nach dem Abschalten von Bluetooth schon (5.12.2026). */
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_stop();
+    esp_wifi_start();
+    esp_wifi_set_ps(WIFI_PS_NONE);
+    esp_wifi_set_promiscuous(true);
+    esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
+    hardware_agc = true;
+    rx_filter = -1;
+    rx_ready = false;
+    calibrated_mhz = 0;
 }
 unsigned oxo_radio_gain_max(void) {
     return gain_max;

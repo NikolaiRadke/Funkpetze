@@ -176,6 +176,16 @@ bool ble_scan_start(void) {
     return status == NULL;
 }
 
+/* Bluetooth ganz abschalten (Host und Controller), beim Verlassen der Bluetooth-Seite.
+ * Beim nächsten Besuch startet ble_scan_start es neu. */
+void ble_shutdown(void) {
+    if (!inited) return;
+    ble_scan_stop();
+    if (nimble_port_stop() == 0) nimble_port_deinit(); /* gibt auch den Controller frei */
+    inited = synced = scanning = false;
+    status = NULL;
+}
+
 void ble_scan_stop(void) {
     want_scan = false;
     if (synced && scanning) {

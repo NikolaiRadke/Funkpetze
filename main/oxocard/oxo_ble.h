@@ -17,6 +17,7 @@ typedef struct {
 
 bool ble_scan_start(void);                 /* beim ersten Aufruf: Bluetooth starten */
 void ble_scan_stop(void);
+void ble_shutdown(void); /* Bluetooth ganz aus, beim Verlassen der Bluetooth-Seite */
 int ble_snapshot(ble_dev_t *out, int max); /* nach Signalstärke sortiert, nur die letzten 30 s */
 bool ble_get(const uint8_t addr[6], ble_dev_t *out); /* ein Gerät nach Adresse, fürs Peilen */
 uint32_t ble_now_ms(void);

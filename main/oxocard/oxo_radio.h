@@ -16,6 +16,7 @@ void oxo_radio_gain(unsigned code);
 unsigned oxo_radio_gain_max(void);
 void oxo_radio_agc(void); /* Verstärkung wieder automatisch (für Bluetooth) */
 void oxo_radio_release(void); /* Funkteil im Werkszustand an Bluetooth übergeben */
+void oxo_radio_after_bt(void); /* nach Bluetooth: WLAN-Treiber neu, Funkteil frisch für das SDR */
 /* rate: 0 = 80 MS/s, 1 = 40 MS/s, 6 = 16 MS/s. Liefert IQ10-Wörter
  * (I in Bit 0..9, Q in Bit 10..19, Verstärkung ab Bit 20). */
 bool oxo_radio_capture(unsigned n, unsigned rate, const uint32_t **words);

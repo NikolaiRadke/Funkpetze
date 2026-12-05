@@ -51,6 +51,8 @@
  * 1.0: Schneller: Display mit zwei Streifenpuffern (45 -> 31 ms), eine Kalibrierung für das
  *      ganze 2,4-GHz-Band (Umstimmen 69 -> 3 ms), Gleichanteil je FFT-Block abgezogen.
  *      Entwicklerseite mit Messzeiten: Startseite, Mitte (Info), dann runter.
+ * 1.0: Beim Verlassen der Bluetooth-Seite Bluetooth ganz aus und WLAN-Treiber neu: beseitigt
+ *      den Gleichspannungsversatz (Hügel an den Abschnittsmitten), den es seit 2.6 gab.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
  * BLE-Test: dritte Seite "Bluetooth" (links/rechts hinter 2,4 GHz). Dort ruht das SDR,
@@ -1424,10 +1426,10 @@ static void ui_task(void *arg) {
         }
         static bool ble_on;
         bool want_ble = view == VIEW_SPECTRUM && sel == PAGE_BLE;
-        if (ble_on && !want_ble) { /* zurück zum SDR: Funkteil neu einrichten */
-            ble_scan_stop();
+        if (ble_on && !want_ble) { /* zurück zum SDR: Bluetooth aus, WLAN-Treiber neu */
+            ble_shutdown();
             ble_on = false;
-            oxo_radio_defaults();
+            oxo_radio_after_bt();
             tuned_mhz = 0;
         }
         if (want_ble) {
