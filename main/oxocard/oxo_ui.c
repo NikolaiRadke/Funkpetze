@@ -51,6 +51,8 @@
  * 1.0: Schneller: Display mit zwei Streifenpuffern (45 -> 31 ms), eine Kalibrierung für das
  *      ganze 2,4-GHz-Band (Umstimmen 69 -> 3 ms), Gleichanteil je FFT-Block abgezogen.
  *      Entwicklerseite mit Messzeiten: Startseite, Mitte (Info), dann runter.
+ * 1.0: DECT aus zwei Abschnitten (1882/1902 MHz) statt einem (1890): Der Störblock, der
+ *      1879-1895 MHz wie DECT-Betrieb aussehen ließ, liegt jetzt außerhalb des Bildes.
  * 1.0: Mitschnitt schneller: Prüfwerte nur noch als Stichprobe (jede 64. Stelle) statt jedes Wort.
  * 1.0: Fußzeile im Spektrum ruhiger: neue Spitze höchstens alle 0,5 s, „ruhig“ erst nach 2 s.
  * 1.0: Zwei Kerne: Spektrum und Peilen werden auf Kern 0 gezeichnet, während Kern 1 schon
@@ -111,12 +113,17 @@ typedef struct {
 } view_t;
 
 static const view_t bands[] = {
-    {"DECT", 1879000, 1901000, 1, {1890}, 16},
+    /* DECT aus zwei Abschnitten: Bei DECT entsteht im Empfänger ein zeitweiliger, etwa 18 MHz
+     * breiter Störblock, der 2,2-mal so schnell wandert wie die Abstimmung (gemessen: bei
+     * 1885/1890/1895 MHz liegt er bei <1883 / 1877-1895 / 1890-1906 MHz). Mit nur einer
+     * Abstimmung lag er immer im Bild. 1882 MHz schiebt ihn unter 1877, 1902 über 1903. */
+    {"DECT", 1879000, 1901000, 2, {1882, 1902}, 8},
     /* ganzes ISM-Band 2400-2483,5 MHz: fünf Abschnitte zu 16,8 MHz, jeder Rand höchstens
      * 8,8 MHz von seiner Abstimmung entfernt (sauberer Filterbereich ~±11 MHz) */
     {"2,4 GHz", 2400000, 2484000, 5, {2408, 2425, 2442, 2459, 2476}, 5},
 };
 #define BAND_COUNT (int)(sizeof(bands) / sizeof(bands[0]))
+static bool is_wifi_view(const view_t *v) { return v->lo_khz >= 2400000; }
 
 /* ---------- Joystick ---------- */
 #define JOY_UP     39
@@ -637,10 +644,10 @@ static void lock_start(void) {
     lock_khz = col_khz(v, mark_x);
     lock_show = lock_max = 0;
     floor_code = -1;
-    if (v->nseg > 1) { /* 2,4 GHz: Peilfrequenz 4 MHz neben die Mitte holen */
+    if (is_wifi_view(v)) { /* 2,4 GHz: Peilfrequenz 4 MHz neben die Mitte holen */
         lock_tune = (unsigned)((lock_khz - 4000 + 500) / 1000);
-    } else { /* DECT: Abstimmung wie in der Ansicht */
-        lock_tune = v->seg_mhz[0];
+    } else { /* DECT: Abstimmung des Abschnitts, in dem die Peilfrequenz liegt */
+        lock_tune = v->seg_mhz[mark_x * v->nseg / LCD_W];
     }
     lock_band = (band_t){v->name, "", lock_tune, 1};
     lock_k = NFFT / 2 + (lock_khz - (int)lock_tune * 1000) * NFFT / 40000;
@@ -673,7 +680,7 @@ static void draw_lock(void) {
     uint8_t f = median_code();
     floor_code = floor_code < 0 ? f : (floor_code * 7 + f + 4) / 8;
     /* ±0,6 MHz um die Peilfrequenz (bei 40 MS/s sind das ±4 Bins) */
-    int lv = level_at_w(lock_k, bands[sel].nseg > 1 ? 4 : 2) - floor_code;
+    int lv = level_at_w(lock_k, is_wifi_view(&bands[sel]) ? 4 : 2) - floor_code;
     if (lv < 0) lv = 0;
     /* Sofort hoch, langsam runter (0,5 dB je Bild): kurze Funkstöße bleiben sichtbar */
     lock_show = lv > lock_show ? lv : lock_show > 0 ? lock_show - 1 : 0;
@@ -1181,7 +1188,7 @@ static int t_seconds(void) { return (int)((esp_timer_get_time() - t_start_us) / 
 static int t_phase(void) { return t_state == T_ON1 ? 0 : t_state == T_OFF ? 1 : 2; }
 static bool t_running(void) { return t_state == T_ON1 || t_state == T_OFF || t_state == T_ON2; }
 static int t_win_cols(int v) { /* Fensterbreite in Spalten: ein Funkkanal */
-    int w = (bands[v].nseg > 1 ? 20000 : 1728) / col_width_khz(&bands[v]);
+    int w = (is_wifi_view(&bands[v]) ? 20000 : 1728) / col_width_khz(&bands[v]);
     return w < 1 ? 1 : w;
 }
 static int t_nwin(int v) {
