@@ -8,6 +8,10 @@ Funkpetze turns the ESP32 in an [Oxocard Connect](https://oxocard.ch) into a sma
 extra hardware. It builds on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr), which uses an undocumented debug
 path of the ESP32's own Wi-Fi/Bluetooth receiver to capture raw I/Q samples. Funkpetze adds its own display
 interface on top, so everything runs on the Oxocard itself, without a PC.
+  
+🆕 What's new?  
+* **04.12.2026** Release **V1.0**. Have fun with Funkpetze.    
+    -- More news? Check the [newsblog](https://github.com/NikolaiRadke/Funkpetze/blob/main/NEWS.md).
 
 ![All screens](docs/funkpetze/00_overview.png)
 
