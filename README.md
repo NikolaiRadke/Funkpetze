@@ -31,7 +31,7 @@ Only an **Oxocard Connect** (ESP32-PICO-V3, 240 × 240 display, joystick, USB). 
 
 ## Flashing
 
-Download `funkpetze-oxocard-1.0.bin` from the [releases](../../releases). It is a complete image and
+Download `funkpetze-oxocard-1.1.bin` from the [releases](../../releases). It is a complete image and
 goes to address **0x0**.
 
 **In the browser** (Chrome, Edge or Firefox with Web Serial):
@@ -44,7 +44,7 @@ You can reinstall the **Oxocard firmware** here:
 **On the command line:**
 
     pipx install esptool
-    esptool --chip esp32 --port /dev/ttyUSB0 write-flash 0x0 funkpetze-oxocard-1.0.bin
+    esptool --chip esp32 --port /dev/ttyUSB0 write-flash 0x0 funkpetze-oxocard-1.1.bin
 
 Old distribution packages of esptool (version 2.x) do not recognise the Oxocard's ESP32 revision, so use a
 current version. If the display stays dark after flashing, unplug the Oxocard and plug it in again.

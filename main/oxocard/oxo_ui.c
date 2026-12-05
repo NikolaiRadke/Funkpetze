@@ -1,4 +1,4 @@
-/* Funkpetze 1.0 – Oberfläche für die Oxocard Connect (Entwicklungsstände siehe unten)
+/* Funkpetze 1.1 – Oberfläche für die Oxocard Connect (Entwicklungsstände siehe unten)
  *
  * 2.0 = Signalverarbeitung exakt wie Stufe 1.0 (Werksfilter, Verstärkung 40,
  * Maximum über die energiereichsten Blöcke). Geändert gegenüber 1.0 nur:
@@ -47,20 +47,20 @@
  * 1.0 (= 3.15): erste Veröffentlichung; Infoseite nennt ESP-SDR.
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
- * 1.0: PSRAM (2 MB) und 8 MB Flash der Oxocard genutzt; Infoseite zeigt RAM und PSRAM.
- * 1.0: Schneller: Display mit zwei Streifenpuffern (45 -> 31 ms), eine Kalibrierung für das
+ * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
+ * 1.1: PSRAM (2 MB) und 8 MB Flash der Oxocard genutzt; Infoseite zeigt RAM und PSRAM.
+ * 1.1: Schneller: Display mit zwei Streifenpuffern (45 -> 31 ms), eine Kalibrierung für das
  *      ganze 2,4-GHz-Band (Umstimmen 69 -> 3 ms), Gleichanteil je FFT-Block abgezogen.
  *      Entwicklerseite mit Messzeiten: Startseite, Mitte (Info), dann runter.
- * 1.0: DECT aus zwei Abschnitten (1882/1902 MHz) statt einem (1890): Der Störblock, der
+ * 1.1: DECT aus zwei Abschnitten (1882/1902 MHz) statt einem (1890): Der Störblock, der
  *      1879-1895 MHz wie DECT-Betrieb aussehen ließ, liegt jetzt außerhalb des Bildes.
  *      Grenze bei 1892 MHz, damit kein Punkt weiter als 10 MHz neben seiner Abstimmung liegt.
- * 1.0: Mitschnitt schneller: Prüfwerte nur noch als Stichprobe (jede 64. Stelle) statt jedes Wort.
- * 1.0: Fußzeile im Spektrum ruhiger: neue Spitze höchstens alle 0,5 s, „ruhig“ erst nach 2 s.
- * 1.0: Zwei Kerne: Spektrum und Peilen werden auf Kern 0 gezeichnet, während Kern 1 schon
+ * 1.1: Mitschnitt schneller: Prüfwerte nur noch als Stichprobe (jede 64. Stelle) statt jedes Wort.
+ * 1.1: Fußzeile im Spektrum ruhiger: neue Spitze höchstens alle 0,5 s, „ruhig“ erst nach 2 s.
+ * 1.1: Zwei Kerne: Spektrum und Peilen werden auf Kern 0 gezeichnet, während Kern 1 schon
  *      weitermisst; SPI-Übertragung und Mitschnitt schließen sich gegenseitig aus.
- * 1.0: Beim Verlassen der Bluetooth-Seite Bluetooth ganz aus und WLAN-Treiber neu: beseitigt
+ * 1.1: Beim Verlassen der Bluetooth-Seite Bluetooth ganz aus und WLAN-Treiber neu: beseitigt
  *      den Gleichspannungsversatz (Hügel an den Abschnittsmitten), den es seit 2.6 gab.
- * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
  * BLE-Test: dritte Seite "Bluetooth" (links/rechts hinter 2,4 GHz). Dort ruht das SDR,
  * stattdessen läuft ein passiver BLE-Scan über den Bluetooth-Empfänger des ESP32.
@@ -887,7 +887,7 @@ static void draw_home(void) {
     }
     if (home_info) {
         char s[40];
-        text(4, 2, 2, C_ACCENT, "Funkpetze 1.0");
+        text(4, 2, 2, C_ACCENT, "Funkpetze 1.1");
         text_center(32, 2, C_TEXT, "Nikolai Radke");
         text_center(60, 2, C_DIM, "github.com/");
         text_center(84, 2, C_DIM, "NikolaiRadke/");
@@ -910,7 +910,7 @@ static void draw_home(void) {
         return;
     }
     text_center(22, 2, C_ACCENT, "Funkpetze");
-    text_center(54, 2, C_TEXT, "Version 1.0");
+    text_center(54, 2, C_TEXT, "Version 1.1");
     text(112, 100, 2, C_PAD_UD, TR(S_LANG_LABEL));
     text(112, 124, 2, C_PAD_UD, TR(S_LANG_NAME));
     text(112, 160, 2, C_PAD_LR, TR(S_BROWSE));
