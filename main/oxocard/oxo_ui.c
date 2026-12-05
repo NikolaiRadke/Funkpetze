@@ -53,6 +53,7 @@
  *      Entwicklerseite mit Messzeiten: Startseite, Mitte (Info), dann runter.
  * 1.0: DECT aus zwei Abschnitten (1882/1902 MHz) statt einem (1890): Der Störblock, der
  *      1879-1895 MHz wie DECT-Betrieb aussehen ließ, liegt jetzt außerhalb des Bildes.
+ *      Grenze bei 1892 MHz, damit kein Punkt weiter als 10 MHz neben seiner Abstimmung liegt.
  * 1.0: Mitschnitt schneller: Prüfwerte nur noch als Stichprobe (jede 64. Stelle) statt jedes Wort.
  * 1.0: Fußzeile im Spektrum ruhiger: neue Spitze höchstens alle 0,5 s, „ruhig“ erst nach 2 s.
  * 1.0: Zwei Kerne: Spektrum und Peilen werden auf Kern 0 gezeichnet, während Kern 1 schon
@@ -110,20 +111,34 @@ typedef struct {
     int nseg;             /* Abschnitte, gleich breit, je eigene Abstimmung */
     unsigned seg_mhz[5];  /* Mitte je Abschnitt */
     int caps;             /* Aufnahmen je Abschnitt und Bild */
+    int split_khz;        /* 0 = gleich breite Abschnitte, sonst Grenze zwischen zweien */
 } view_t;
 
 static const view_t bands[] = {
     /* DECT aus zwei Abschnitten: Bei DECT entsteht im Empfänger ein zeitweiliger, etwa 18 MHz
      * breiter Störblock, der 2,2-mal so schnell wandert wie die Abstimmung (gemessen: bei
      * 1885/1890/1895 MHz liegt er bei <1883 / 1877-1895 / 1890-1906 MHz). Mit nur einer
-     * Abstimmung lag er immer im Bild. 1882 MHz schiebt ihn unter 1877, 1902 über 1903. */
-    {"DECT", 1879000, 1901000, 2, {1882, 1902}, 8},
+     * Abstimmung lag er immer im Bild. 1882 MHz schiebt ihn unter 1877, 1902 über 1903.
+     * Grenze bei 1892 MHz: so liegt jeder Punkt höchstens 10 MHz neben seiner Abstimmung
+     * (bei ±11-12 MHz dämpft das Filter schon ~3 dB, gemessen) und Kanal 4 (1890,4) ganz links. */
+    {"DECT", 1879000, 1901000, 2, {1882, 1902}, 8, 1892000},
     /* ganzes ISM-Band 2400-2483,5 MHz: fünf Abschnitte zu 16,8 MHz, jeder Rand höchstens
      * 8,8 MHz von seiner Abstimmung entfernt (sauberer Filterbereich ~±11 MHz) */
-    {"2,4 GHz", 2400000, 2484000, 5, {2408, 2425, 2442, 2459, 2476}, 5},
+    {"2,4 GHz", 2400000, 2484000, 5, {2408, 2425, 2442, 2459, 2476}, 5, 0},
 };
 #define BAND_COUNT (int)(sizeof(bands) / sizeof(bands[0]))
 static bool is_wifi_view(const view_t *v) { return v->lo_khz >= 2400000; }
+/* Erste Spalte von Abschnitt i (i = nseg: Bildbreite) */
+static int seg_x0(const view_t *v, int i) {
+    if (v->split_khz && v->nseg == 2 && i == 1)
+        return (int)((int64_t)(v->split_khz - v->lo_khz) * LCD_W / (v->hi_khz - v->lo_khz));
+    return i * LCD_W / v->nseg;
+}
+static int seg_of_col(const view_t *v, int x) {
+    int i = 0;
+    while (i + 1 < v->nseg && x >= seg_x0(v, i + 1)) i++;
+    return i;
+}
 
 /* ---------- Joystick ---------- */
 #define JOY_UP     39
@@ -336,7 +351,7 @@ static bool measure_view(const view_t *v) {
         band_t seg = {v->name, "", v->seg_mhz[i], 1};
         tune_mhz(seg.mhz);
         if (!measure(&seg, v->caps)) return false;
-        int x0 = i * LCD_W / v->nseg, x1 = (i + 1) * LCD_W / v->nseg;
+        int x0 = seg_x0(v, i), x1 = seg_x0(v, i + 1);
         for (int x = x0; x < x1; x++) {
             int d = col_khz(v, x) - (int)seg.mhz * 1000;
             int k0 = NFFT / 2 + (d - cw / 2) * NFFT / 40000, k1 = NFFT / 2 + (d + cw / 2) * NFFT / 40000;
@@ -647,7 +662,7 @@ static void lock_start(void) {
     if (is_wifi_view(v)) { /* 2,4 GHz: Peilfrequenz 4 MHz neben die Mitte holen */
         lock_tune = (unsigned)((lock_khz - 4000 + 500) / 1000);
     } else { /* DECT: Abstimmung des Abschnitts, in dem die Peilfrequenz liegt */
-        lock_tune = v->seg_mhz[mark_x * v->nseg / LCD_W];
+        lock_tune = v->seg_mhz[seg_of_col(v, mark_x)];
     }
     lock_band = (band_t){v->name, "", lock_tune, 1};
     lock_k = NFFT / 2 + (lock_khz - (int)lock_tune * 1000) * NFFT / 40000;
