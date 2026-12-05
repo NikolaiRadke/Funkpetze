@@ -2,7 +2,7 @@
 
 # Funkpetze
 
-**A radio snitch for the Oxocard Connect: does this device transmit, and where is the transmitter?**
+**A radio snitch for the Oxocard Connect: does this device transmit and where is the transmitter?**
 
 Funkpetze turns the ESP32 in an [Oxocard Connect](https://oxocard.ch) into a small radio detector, with no
 extra hardware. It builds on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr), which uses an undocumented debug
