@@ -48,6 +48,9 @@
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
  * 1.0: PSRAM (2 MB) und 8 MB Flash der Oxocard genutzt; Infoseite zeigt RAM und PSRAM.
+ * 1.0: Schneller: Display mit zwei Streifenpuffern (45 -> 31 ms), eine Kalibrierung für das
+ *      ganze 2,4-GHz-Band (Umstimmen 69 -> 3 ms), Gleichanteil je FFT-Block abgezogen.
+ *      Entwicklerseite mit Messzeiten: Startseite, Mitte (Info), dann runter.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
  * BLE-Test: dritte Seite "Bluetooth" (links/rechts hinter 2,4 GHz). Dort ruht das SDR,
@@ -178,8 +181,16 @@ static inline int32_t iq_i(uint32_t w) { return (int32_t)(w << 22) >> 22; }
 static inline int32_t iq_q(uint32_t w) { return (int32_t)(w << 12) >> 22; }
 
 static void fft_block(const uint32_t *w) {
+    /* Gleichanteil (DC) des Blocks abziehen: Ohne eigene Kalibrierung je Abschnitt bliebe
+     * sonst ein Rest, der durch die Fensterung als Hügel um die Abschnittsmitte verschmiert. */
+    int32_t si = 0, sq = 0;
     for (unsigned j = 0; j < NFFT; j++) {
-        int32_t a = (iq_i(w[j]) * win[j]) >> 9, b = (iq_q(w[j]) * win[j]) >> 9;
+        si += iq_i(w[j]);
+        sq += iq_q(w[j]);
+    }
+    int32_t mi = si / (int32_t)NFFT, mq = sq / (int32_t)NFFT;
+    for (unsigned j = 0; j < NFFT; j++) {
+        int32_t a = ((iq_i(w[j]) - mi) * win[j]) >> 9, b = ((iq_q(w[j]) - mq) * win[j]) >> 9;
         fftbuf[2 * j] = a > 32767 ? 32767 : a < -32768 ? -32768 : a;
         fftbuf[2 * j + 1] = b > 32767 ? 32767 : b < -32768 ? -32768 : b;
     }
@@ -246,14 +257,36 @@ static uint8_t median_code(void) {
 }
 
 /* Misst count Aufnahmen und füllt codes[]. Erwartet gehaltenen Lock. */
+/* Messzeiten für die Entwicklerseite (Info, dann runter): je Ansicht gleitende Mittel in µs */
+typedef struct { float tune, cap, dsp, draw, total, caps; } prof_t;
+static prof_t prof[BAND_COUNT], prof_cur;
+static int64_t prof_t0(void) { return esp_timer_get_time(); }
+static void prof_fold(int v) {
+    prof_t *p = &prof[v];
+    const float a = 0.1f;
+    p->tune += a * (prof_cur.tune - p->tune);
+    p->cap += a * (prof_cur.cap - p->cap);
+    p->dsp += a * (prof_cur.dsp - p->dsp);
+    p->draw += a * (prof_cur.draw - p->draw);
+    p->total += a * (prof_cur.total - p->total);
+    p->caps += a * (prof_cur.caps - p->caps);
+}
+
 static bool measure(const band_t *b, int count) {
     memset(pmax, 0, sizeof(pmax));
     for (int j = 0; j < count; j++) {
         const uint32_t *w;
+        int64_t t = prof_t0();
         if (!oxo_radio_capture(CAP_SAMPLES, b->rate, &w)) return false;
+        int64_t t2 = esp_timer_get_time();
         process_capture(w);
+        prof_cur.cap += t2 - t;
+        prof_cur.dsp += esp_timer_get_time() - t2;
+        prof_cur.caps += 1;
     }
+    int64_t t = prof_t0();
     make_codes();
+    prof_cur.dsp += esp_timer_get_time() - t;
     return true;
 }
 
@@ -268,11 +301,13 @@ static int col_khz(const view_t *v, int x) {
 static int col_width_khz(const view_t *v) { return (v->hi_khz - v->lo_khz) / LCD_W; }
 
 static void tune_mhz(unsigned mhz) {
+    int64_t t = prof_t0();
     if (tuned_mhz != mhz) {
         oxo_radio_tune(mhz);
         tuned_mhz = mhz;
     }
     oxo_radio_gain(gain);
+    prof_cur.tune += esp_timer_get_time() - t;
 }
 
 /* Misst alle Abschnitte einer Ansicht und füllt col_code[] */
@@ -340,7 +375,7 @@ static uint8_t col_trace[LCD_W], col_peak[LCD_W];
 static uint8_t waterfall[WF_H][LCD_W];
 static int wf_head;
 static uint16_t heat[256];
-static lcd_text_t texts[16];
+static lcd_text_t texts[24];
 static int ntext;
 
 static void text(int x, int y, int scale, uint16_t color, const char *s) {
@@ -730,9 +765,42 @@ static void splash_img_row(uint16_t *row, int y, void *ctx) {
 }
 
 static bool home_info; /* Mitte auf der Startseite: Autor, Projektseite, freier Speicher */
+static bool home_diag; /* Info, dann runter: Messzeiten für die Entwicklung */
+
+static void draw_diag(void) {
+    ntext = 0;
+    char s[24];
+    text(4, 2, 2, C_ACCENT, "Timing ms");
+    text_right(166, 32, 2, C_DIM, "DECT");
+    text_right(236, 32, 2, C_DIM, "2.4");
+    static const char *lbl[] = {"tune", "capture", "dsp", "draw", "total"};
+    for (int r = 0; r < 5; r++) {
+        int y = 58 + r * 24;
+        text(4, y, 2, r == 4 ? C_ACCENT : C_TEXT, lbl[r]);
+        for (int b = 0; b < BAND_COUNT; b++) {
+            const prof_t *p = &prof[b];
+            float v = (r == 0 ? p->tune : r == 1 ? p->cap : r == 2 ? p->dsp : r == 3 ? p->draw : p->total) / 1000;
+            snprintf(s, sizeof(s), "%.0f", v);
+            text_right(b ? 236 : 166, y, 2, r == 4 ? C_ACCENT : C_TEXT, s);
+        }
+    }
+    /* Anteil echten Zuhörens: Mitschnitte x 409,5 µs / Gesamtzeit */
+    text(4, 182, 2, C_PAD_MID, "listen");
+    for (int b = 0; b < BAND_COUNT; b++) {
+        float l = prof[b].total > 0 ? 100 * prof[b].caps * (CAP_SAMPLES / 40.0f) / prof[b].total : 0;
+        snprintf(s, sizeof(s), "%.1f%%", l);
+        text_right(b ? 236 : 166, 182, 2, C_PAD_MID, s);
+    }
+    text(4, FOOT_Y + 2, 2, C_DIM, TR(S_BACK));
+    lcd_render(text_row_bg, NULL, texts, ntext);
+}
 
 static void draw_home(void) {
     ntext = 0;
+    if (home_diag) {
+        draw_diag();
+        return;
+    }
     if (home_info) {
         char s[40];
         text(4, 2, 2, C_ACCENT, "Funkpetze 1.0");
@@ -1240,6 +1308,15 @@ static void handle(uint8_t e) {
     if (view == VIEW_SPECTRUM && sel == PAGE_BLE && handle_ble(e)) return;
     if (view == VIEW_SPECTRUM && sel == PAGE_TEST && handle_test(e)) return;
     if (view == VIEW_SPECTRUM && sel == PAGE_HOME) {
+        if (home_diag) { /* Entwicklerseite: jede Taste außer links/rechts zurück zur Info */
+            if (e != EV_LEFT && e != EV_RIGHT) {
+                home_diag = false;
+                return;
+            }
+        } else if (home_info && e == EV_DOWN) {
+            home_diag = true;
+            return;
+        }
         if (e == EV_UP || e == EV_DOWN) { /* Sprache wechseln */
             oxo_lang = (oxo_lang + (e == EV_UP ? LANGS - 1 : 1)) % LANGS;
             lang_save();
@@ -1250,7 +1327,7 @@ static void handle(uint8_t e) {
             home_info = !home_info;
             return;
         }
-        home_info = false; /* links/rechts: weiterblättern */
+        home_info = home_diag = false; /* links/rechts: weiterblättern */
     }
     /* Peilen: eigene Belegung von links/rechts/Mitte */
     if (view == VIEW_SPECTRUM && mode != MODE_SPECTRUM) {
@@ -1395,7 +1472,15 @@ static void ui_task(void *arg) {
             tune_mhz(lock_tune);
             if (measure(&lock_band, 16)) draw_lock();
         } else if (view == VIEW_SPECTRUM) {
-            if (measure_view(&bands[sel])) draw_spectrum();
+            memset(&prof_cur, 0, sizeof(prof_cur));
+            int64_t pt = prof_t0();
+            if (measure_view(&bands[sel])) {
+                int64_t pd = prof_t0();
+                draw_spectrum();
+                prof_cur.draw = esp_timer_get_time() - pd;
+                prof_cur.total = esp_timer_get_time() - pt;
+                prof_fold(sel);
+            }
         } else {
             overview_step();
             draw_overview();

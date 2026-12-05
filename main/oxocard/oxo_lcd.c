@@ -34,7 +34,7 @@
 #define LCD_SPI_HZ 40000000
 
 static esp_lcd_panel_handle_t panel;
-static uint16_t *strip;
+static uint16_t *strip, *strips[2]; /* zwei Streifen: einer wird gefüllt, der andere gesendet */
 static SemaphoreHandle_t done;
 
 static bool IRAM_ATTR on_done(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t *e, void *ctx) {
@@ -85,8 +85,10 @@ bool lcd_init(void) {
     esp_lcd_panel_mirror(panel, LCD_MIRROR_X, LCD_MIRROR_Y);
     esp_lcd_panel_set_gap(panel, LCD_GAP_X, LCD_GAP_Y);
 
-    strip = heap_caps_malloc(LCD_W * STRIP * 2, MALLOC_CAP_DMA);
-    if (!strip) return false;
+    strips[0] = heap_caps_malloc(LCD_W * STRIP * 2, MALLOC_CAP_DMA);
+    strips[1] = heap_caps_malloc(LCD_W * STRIP * 2, MALLOC_CAP_DMA);
+    if (!strips[0] || !strips[1]) return false;
+    strip = strips[0];
     memset(strip, 0, LCD_W * STRIP * 2);
     for (int y = 0; y < LCD_H; y += STRIP) {
         esp_lcd_panel_draw_bitmap(panel, 0, y, LCD_W, y + STRIP, strip);
@@ -148,17 +150,22 @@ static void text_row(uint16_t *row, int y, const lcd_text_t *t) {
 }
 
 void lcd_render(lcd_row_fn fill, void *ctx, const lcd_text_t *texts, int count) {
-    for (int y0 = 0; y0 < LCD_H; y0 += STRIP) {
+    /* Abwechselnd zwei Streifenpuffer: Während der eine per DMA zum Display läuft, wird der
+     * nächste berechnet. Am Ende wird auf den letzten gewartet: Während der nächsten
+     * Funkmessung darf kein SPI-Takt laufen. */
+    bool busy = false;
+    for (int y0 = 0, k = 0; y0 < LCD_H; y0 += STRIP, k ^= 1) {
+        uint16_t *buf = strips[k];
         for (int r = 0; r < STRIP; r++) {
-            uint16_t *row = strip + r * LCD_W;
+            uint16_t *row = buf + r * LCD_W;
             int y = y0 + r;
             fill(row, y, ctx);
             for (int t = 0; t < count; t++) text_row(row, y, &texts[t]);
             for (int x = 0; x < LCD_W; x++) row[x] = (uint16_t)((row[x] >> 8) | (row[x] << 8));
         }
-        esp_lcd_panel_draw_bitmap(panel, 0, y0, LCD_W, y0 + STRIP, strip);
-        /* Warten, bis der Streifen draußen ist: Puffer wird wiederverwendet,
-         * und während der nächsten Funkmessung darf kein SPI-Takt laufen. */
-        xSemaphoreTake(done, portMAX_DELAY);
+        if (busy) xSemaphoreTake(done, portMAX_DELAY); /* vorigen Streifen abwarten */
+        esp_lcd_panel_draw_bitmap(panel, 0, y0, LCD_W, y0 + STRIP, buf);
+        busy = true;
     }
+    if (busy) xSemaphoreTake(done, portMAX_DELAY);
 }

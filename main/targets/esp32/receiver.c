@@ -79,6 +79,7 @@ static void reply(const char *fmt, ...) {
 
 static void tune_rx(unsigned mhz);
 static void apply_gain(void);
+static unsigned calibrated_mhz; /* zuletzt kalibrierte Frequenz, 0 = neu kalibrieren */
 static bool rx_ready;
 static void prepare_rx(void) {
     if (!rx_ready || rx_recalibration_stale()) {
@@ -164,10 +165,18 @@ extern void set_chanfreq(unsigned mhz, unsigned mode);
 extern void rom_set_rf_freq_offset(unsigned crystal, unsigned mhz, int offset);
 
 static void tune_rx(unsigned mhz) {
-    static unsigned calibrated_mhz;
-    if (calibrated_mhz != mhz || rx_recalibration_stale()) {
-        rx_recalibrate(mhz);
-        calibrated_mhz = mhz;
+    unsigned cal_mhz = mhz;
+#if CONFIG_ESP_SDR_OXOCARD
+    /* Die 2,4-GHz-Ansicht stimmt fünf Abschnitte nacheinander ab; jede Kalibrierung kostet
+     * ~14 ms. Im ganzen Band einmal in der Mitte kalibrieren und das Ergebnis behalten;
+     * den verbleibenden Gleichanteil zieht die Oberfläche je FFT-Block ab. (Nach einem Besuch
+     * der Bluetooth-Seite zeigen sich Hügel an den Abschnittsmitten; das war schon mit
+     * Kalibrierung je Abschnitt so und ist eine offene Baustelle.) */
+    if (mhz >= 2400 && mhz <= 2500) cal_mhz = 2442;
+#endif
+    if (calibrated_mhz != cal_mhz || rx_recalibration_stale()) {
+        rx_recalibrate(cal_mhz);
+        calibrated_mhz = cal_mhz;
     }
     rx_lo_plan_t plan = rx_lo_plan(mhz);
     rx_lo_select(false);
@@ -286,6 +295,7 @@ void oxo_radio_release(void) {
     hardware_agc = true;
     rx_filter = -1;
     rx_ready = false;
+    calibrated_mhz = 0; /* der PHY-Neustart verwirft auch die Kalibrierung */
     esp_phy_load_cal_and_init();
 }
 unsigned oxo_radio_gain_max(void) {
