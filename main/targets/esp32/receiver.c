@@ -28,6 +28,9 @@
 #include "soc/dport_reg.h"
 #include "soc/dport_access.h"
 #include "heap_memory_layout.h"
+#if CONFIG_ESP_SDR_OXOCARD
+#include "../../oxocard/oxo_radio.h"
+#endif
 
 /* Reserve both SRAM banks, including their instruction aliases. Mode 2 only
  * exposes 32 KiB to MAC; mode 3 exposes the entire 64 KiB capture aperture. */
@@ -97,15 +100,42 @@ static void prepare_rx(void) {
 
 /* Clock selectors: 0=16 MS/s, 1=80 MS/s, 2=40 MS/s. Hardware sampling,
  * not software decimation. Rates inferred from capture-duration slopes. */
+#if CONFIG_ESP_SDR_OXOCARD
+/* Entwicklerseite: Zeit je Schritt eines Mitschnitts, gleitendes Mittel in µs */
+float oxo_cap_us[OXO_CAP_STEPS];
+#define CAP_MARK(i) do { int64_t now_ = esp_timer_get_time(); \
+    oxo_cap_us[i] += 0.05f * ((float)(now_ - mark_) - oxo_cap_us[i]); mark_ = now_; } while (0)
+#else
+#define CAP_MARK(i) do {} while (0)
+#endif
+/* Prüfwerte: Vor dem Mitschnitt kommt ein Prüfwert in den Puffer, danach muss jede Stelle
+ * bis n überschrieben und jede dahinter unberührt sein. Für die Oxocard-Oberfläche reicht
+ * jede 64. Stelle bis n (dazu alles dahinter): gemessen kostete die volle Kontrolle 760 µs
+ * und das Füllen 140 µs je Mitschnitt, mehr als der Mitschnitt selbst (406 µs). Eine Lücke
+ * ab 64 Wörtern fällt weiter auf, die Zahl der Wörter meldet der Mitschnitt ohnehin selbst.
+ * PC-Befehle prüfen wie bisher jedes Wort. */
+#define QUICK_STEP 64u
+static bool quick_check;
 static bool acquire_iq(unsigned n, unsigned source, unsigned clock, unsigned *capture_us) {
     if (n < 256 || n > MAX_SAMPLES || source > 3 || clock > 2) {
         reply("ERR args\n");
         return false;
     }
+#if CONFIG_ESP_SDR_OXOCARD
+    int64_t mark_ = esp_timer_get_time();
+#endif
     if (rx_recalibration_stale()) prepare_rx();
+    CAP_MARK(0);
     REG_WRITE(DUMP_CTRL, 0);
-    for (unsigned j = 0; j < CAPACITY; j++) samples[j] = SENTINEL;
+    if (quick_check) {
+        for (unsigned j = 0; j < n; j += QUICK_STEP) samples[j] = SENTINEL;
+        samples[n - 1] = SENTINEL;
+        for (unsigned j = n; j < CAPACITY; j++) samples[j] = SENTINEL;
+    } else
+        for (unsigned j = 0; j < CAPACITY; j++) samples[j] = SENTINEL;
+    CAP_MARK(1);
     filter_apply();
+    CAP_MARK(2);
     /* RX clock forcing alone does not keep the ADC on. PHY gating otherwise
      * inserts short runs of the inactive converter's fixed I/Q value. */
     uint32_t adc_on = DPORT_REG_READ(ADC_CTRL) & ADC_ON_FORCE;
@@ -118,28 +148,44 @@ static bool acquire_iq(unsigned n, unsigned source, unsigned clock, unsigned *ca
     REG_WRITE(DUMP_BYTES, 0x03020100); /* Four distinct bytes, as in mac_init. */
     uint32_t ctrl = n | (source << 20) | ((clock == 0) << 16) | ((clock == 2) << 15);
     REG_WRITE(DUMP_CTRL, ctrl | BIT(31));
+    CAP_MARK(3);
     int64_t start = esp_timer_get_time();
     REG_SET_BIT(DUMP_CTRL, BIT(19));
     REG_CLR_BIT(DUMP_CTRL, BIT(19));
     while (!(REG_READ(DUMP_CTRL) & BIT(18)) && esp_timer_get_time() - start < 20000) {}
     uint32_t result = REG_READ(DUMP_CTRL), status = REG_READ(DUMP_STATUS);
     unsigned elapsed = esp_timer_get_time() - start;
+    CAP_MARK(4);
     REG_WRITE(DUMP_CTRL, 0);
     esp_rom_delay_us(10);
     DPORT_REG_WRITE(DPORT_IRAM_DRAM_AHB_SEL_REG, owner);
     REG_WRITE(DUMP_BYTES, byte_select);
     DPORT_REG_WRITE(ADC_CTRL, (DPORT_REG_READ(ADC_CTRL) & ~ADC_ON_FORCE) | adc_on);
     filter_restore();
+    CAP_MARK(5);
     if (!(result & BIT(18)) || (status & 0x7fff) != n) {
         reply("ERR capture_timeout\n");
         return false;
     }
-    for (unsigned j = 0; j < CAPACITY; j++) {
-        if ((j < n && samples[j] == SENTINEL) || (j >= n && samples[j] != SENTINEL)) {
-            reply("ERR capture_memory %u\n", j);
+    if (quick_check) {
+        unsigned bad = CAPACITY;
+        for (unsigned j = 0; j < n && bad == CAPACITY; j += QUICK_STEP)
+            if (samples[j] == SENTINEL) bad = j;
+        if (bad == CAPACITY && samples[n - 1] == SENTINEL) bad = n - 1;
+        for (unsigned j = n; j < CAPACITY && bad == CAPACITY; j++)
+            if (samples[j] != SENTINEL) bad = j;
+        if (bad != CAPACITY) {
+            reply("ERR capture_memory %u\n", bad);
             return false;
         }
-    }
+    } else
+        for (unsigned j = 0; j < CAPACITY; j++) {
+            if ((j < n && samples[j] == SENTINEL) || (j >= n && samples[j] != SENTINEL)) {
+                reply("ERR capture_memory %u\n", j);
+                return false;
+            }
+        }
+    CAP_MARK(6);
     *capture_us = elapsed;
     return true;
 }
@@ -266,7 +312,6 @@ static void command(char *line) {
 
 #if CONFIG_ESP_SDR_OXOCARD
 /* ---- Oxocard Connect: Funkteil für die eigene Oberfläche freigeben ---- */
-#include "../../oxocard/oxo_radio.h"
 SemaphoreHandle_t oxo_radio_lock;
 volatile int64_t oxo_host_seen_us = -10000000;
 void oxo_radio_tune(unsigned mhz) {
@@ -319,7 +364,10 @@ unsigned oxo_radio_gain_max(void) {
 bool oxo_radio_capture(unsigned n, unsigned rate, const uint32_t **words) {
     unsigned elapsed;
     *words = samples;
-    return acquire_iq(n, 0, rate == 0 ? 1 : rate == 1 ? 2 : 0, &elapsed);
+    quick_check = true; /* Oberfläche: Stichprobe statt jedes Wort prüfen */
+    bool ok = acquire_iq(n, 0, rate == 0 ? 1 : rate == 1 ? 2 : 0, &elapsed);
+    quick_check = false;
+    return ok;
 }
 void oxo_radio_filter(int code) {
     rx_filter = code < 0 ? -1 : code > 127 ? 127 : code;

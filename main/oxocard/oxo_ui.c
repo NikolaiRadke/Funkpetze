@@ -51,6 +51,7 @@
  * 1.0: Schneller: Display mit zwei Streifenpuffern (45 -> 31 ms), eine Kalibrierung für das
  *      ganze 2,4-GHz-Band (Umstimmen 69 -> 3 ms), Gleichanteil je FFT-Block abgezogen.
  *      Entwicklerseite mit Messzeiten: Startseite, Mitte (Info), dann runter.
+ * 1.0: Mitschnitt schneller: Prüfwerte nur noch als Stichprobe (jede 64. Stelle) statt jedes Wort.
  * 1.0: Fußzeile im Spektrum ruhiger: neue Spitze höchstens alle 0,5 s, „ruhig“ erst nach 2 s.
  * 1.0: Zwei Kerne: Spektrum und Peilen werden auf Kern 0 gezeichnet, während Kern 1 schon
  *      weitermisst; SPI-Übertragung und Mitschnitt schließen sich gegenseitig aus.
@@ -277,12 +278,15 @@ static void prof_fold(int v) {
     p->caps += a * (prof_cur.caps - p->caps);
 }
 
+static float lock_wait_us; /* Entwicklerseite: Warten auf das Display je Mitschnitt */
 static bool measure(const band_t *b, int count) {
     memset(pmax, 0, sizeof(pmax));
     for (int j = 0; j < count; j++) {
         const uint32_t *w;
         int64_t t = prof_t0();
         lcd_rf_lock(); /* kein SPI-Takt während des Mitschnitts */
+        int64_t tl = esp_timer_get_time();
+        lock_wait_us += 0.05f * ((float)(tl - t) - lock_wait_us);
         bool ok = oxo_radio_capture(CAP_SAMPLES, b->rate, &w);
         lcd_rf_unlock();
         if (!ok) return false;
@@ -801,7 +805,28 @@ static void splash_img_row(uint16_t *row, int y, void *ctx) {
 }
 
 static bool home_info; /* Mitte auf der Startseite: Autor, Projektseite, freier Speicher */
-static bool home_diag; /* Info, dann runter: Messzeiten für die Entwicklung */
+static int home_diag; /* Info, dann runter: Messzeiten für die Entwicklung (1), noch mal runter: Mitschnitt in µs (2) */
+
+static void draw_capdiag(void) {
+    /* Ein Mitschnitt in Schritten, µs (gleitendes Mittel über beide Ansichten) */
+    ntext = 0;
+    char s[24];
+    text(4, 2, 2, C_ACCENT, "Capture us");
+    static const char *lbl[] = {"wait", "check", "fill", "filter", "setup", "dump", "restore", "verify"};
+    float sum = 0;
+    for (int r = 0; r < 8; r++) {
+        float v = r == 0 ? lock_wait_us : oxo_cap_us[r - 1];
+        sum += v;
+        int y = 32 + r * 22;
+        text(4, y, 2, r == 5 ? C_ACCENT : C_TEXT, lbl[r]);
+        snprintf(s, sizeof(s), "%.0f", v);
+        text_right(236, y, 2, r == 5 ? C_ACCENT : C_TEXT, s);
+    }
+    text(4, FOOT_Y + 2, 2, C_PAD_MID, "sum");
+    snprintf(s, sizeof(s), "%.0f", sum);
+    text_right(236, FOOT_Y + 2, 2, C_PAD_MID, s);
+    lcd_render(text_row_bg, NULL, texts, ntext);
+}
 
 static void draw_diag(void) {
     ntext = 0;
@@ -834,7 +859,8 @@ static void draw_diag(void) {
 static void draw_home(void) {
     ntext = 0;
     if (home_diag) {
-        draw_diag();
+        if (home_diag == 2) draw_capdiag();
+        else draw_diag();
         return;
     }
     if (home_info) {
@@ -1344,13 +1370,13 @@ static void handle(uint8_t e) {
     if (view == VIEW_SPECTRUM && sel == PAGE_BLE && handle_ble(e)) return;
     if (view == VIEW_SPECTRUM && sel == PAGE_TEST && handle_test(e)) return;
     if (view == VIEW_SPECTRUM && sel == PAGE_HOME) {
-        if (home_diag) { /* Entwicklerseite: jede Taste außer links/rechts zurück zur Info */
+        if (home_diag) { /* Entwicklerseite: runter = Mitschnitt in µs, sonst zurück zur Info */
             if (e != EV_LEFT && e != EV_RIGHT) {
-                home_diag = false;
+                home_diag = (home_diag == 1 && e == EV_DOWN) ? 2 : 0;
                 return;
             }
         } else if (home_info && e == EV_DOWN) {
-            home_diag = true;
+            home_diag = 1;
             return;
         }
         if (e == EV_UP || e == EV_DOWN) { /* Sprache wechseln */
@@ -1363,7 +1389,8 @@ static void handle(uint8_t e) {
             home_info = !home_info;
             return;
         }
-        home_info = home_diag = false; /* links/rechts: weiterblättern */
+        home_info = false; /* links/rechts: weiterblättern */
+        home_diag = 0;
     }
     /* Peilen: eigene Belegung von links/rechts/Mitte */
     if (view == VIEW_SPECTRUM && mode != MODE_SPECTRUM) {
