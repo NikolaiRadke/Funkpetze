@@ -1,4 +1,4 @@
-![Agentuino](https://www.nikolairadke.de/aiduino/funkpetze_banner.png)
+![Funkpetze](https://www.nikolairadke.de/aiduino/funkpetze_banner.png)
 
 # Funkpetze
 
