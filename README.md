@@ -10,7 +10,7 @@ path of the ESP32's own Wi-Fi/Bluetooth receiver to capture raw I/Q samples. Fun
 interface on top, so everything runs on the Oxocard itself, without a PC.
   
 🆕 What's new?  
-* **05.12.2026** Release **V1.0**. Updated Repro with graphics.      
+* **05.12.2026** Updated the repro with graphics.      
     -- More news? Check the [newsblog](https://github.com/NikolaiRadke/Funkpetze/blob/main/NEWS.md).  
   
 ## What it does
