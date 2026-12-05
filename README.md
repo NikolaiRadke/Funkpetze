@@ -1,3 +1,5 @@
+![Agentuino](https://www.nikolairadke.de/aiduino/funkpetze_banner.png)
+
 # Funkpetze
 
 **A radio snitch for the Oxocard Connect: does this device transmit, and where is the transmitter?**
