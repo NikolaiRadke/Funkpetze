@@ -1,0 +1,89 @@
+<!-- Funkpetze-Maskottchen ("Petz-Mädchen"), Splash-Screen für die Oxocard Connect, 240x240 px.
+     Comicstil mit Flächenfarben, für 4-Bit-Palette (16 Farben) gedacht. Verwendete Farben (11):
+     #FFFFFF #E3F0FC #1A1A1A #F6C9A0 #8A4B22 #B46A35 #E8457A #2B8CE8 #1565C8 #F4A0A8 #9E2B3A
+     Telefon-Icon: Material Icons "call" (Apache 2.0). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <!-- Hintergrund -->
+  <rect width="240" height="240" fill="#FFFFFF"/>
+  <circle cx="100" cy="125" r="98" fill="#E3F0FC"/>
+
+  <!-- Funkbögen aus der Hand -->
+  <g fill="none" stroke="#2B8CE8" stroke-width="5" stroke-linecap="round">
+    <path d="M158 100 Q166 112 158 124"/>
+    <path d="M168 92 Q180 112 168 132"/>
+  </g>
+
+  <!-- Icons: Telefon (DECT), WLAN, Bluetooth -->
+  <g transform="translate(174 20) scale(2.1)"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" fill="#1565C8"/></g>
+  <g transform="translate(212 112)" fill="none" stroke="#2B8CE8" stroke-width="5" stroke-linecap="round">
+    <path d="M-20 -6 A28 28 0 0 1 20 -6"/>
+    <path d="M-13 2 A18 18 0 0 1 13 2"/>
+    <circle cx="0" cy="12" r="3.5" fill="#2B8CE8" stroke="none"/>
+  </g>
+  <g transform="translate(200 180)" fill="none" stroke="#1565C8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-9 -9 L9 8 L0 17 L0 -17 L9 -8 L-9 9"/>
+  </g>
+
+  <!-- Zöpfe -->
+  <g stroke="#1A1A1A" stroke-width="4" stroke-linejoin="round">
+    <path d="M56 70 C30 66 16 88 24 112 C30 104 36 96 46 92 Z" fill="#8A4B22"/>
+    <path d="M134 70 C160 66 174 84 168 106 C162 98 154 92 144 90 Z" fill="#8A4B22"/>
+    <!-- Schleifen -->
+    <path d="M52 67 L36 54 L38 82 Z M52 67 L66 52 L68 80 Z" fill="#E8457A"/>
+    <circle cx="52" cy="67" r="5" fill="#E8457A"/>
+    <path d="M138 67 L124 52 L122 80 Z M138 67 L154 54 L152 82 Z" fill="#E8457A"/>
+    <circle cx="138" cy="67" r="5" fill="#E8457A"/>
+  </g>
+
+  <!-- Beine & Schuhe -->
+  <g stroke-linecap="round">
+    <line x1="84" y1="196" x2="82" y2="218" stroke="#1A1A1A" stroke-width="11"/>
+    <line x1="108" y1="196" x2="110" y2="218" stroke="#1A1A1A" stroke-width="11"/>
+    <line x1="84" y1="196" x2="82" y2="218" stroke="#F6C9A0" stroke-width="5"/>
+    <line x1="108" y1="196" x2="110" y2="218" stroke="#F6C9A0" stroke-width="5"/>
+  </g>
+  <ellipse cx="80" cy="224" rx="11" ry="6" fill="#1A1A1A"/>
+  <ellipse cx="112" cy="224" rx="11" ry="6" fill="#1A1A1A"/>
+
+  <!-- Linker Arm (in die Hüfte) -->
+  <path d="M76 140 Q52 160 66 176" fill="none" stroke="#1A1A1A" stroke-width="14" stroke-linecap="round"/>
+  <path d="M76 140 Q52 160 66 176" fill="none" stroke="#F6C9A0" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- Kleid -->
+  <path d="M78 132 L112 132 L136 204 Q96 214 56 204 Z" fill="#2B8CE8" stroke="#1A1A1A" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M64 196 Q96 204 128 196" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+  <circle cx="95" cy="158" r="3" fill="#FFFFFF"/>
+  <circle cx="95" cy="172" r="3" fill="#FFFFFF"/>
+  <!-- Kragen -->
+  <path d="M80 132 Q86 146 95 136 Q104 146 110 132 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- Rechter Arm (Hand am Mund) -->
+  <path d="M112 142 Q150 150 142 116" fill="none" stroke="#1A1A1A" stroke-width="14" stroke-linecap="round"/>
+  <path d="M112 142 Q150 150 142 116" fill="none" stroke="#F6C9A0" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- Kopf -->
+  <circle cx="95" cy="88" r="42" fill="#F6C9A0" stroke="#1A1A1A" stroke-width="4"/>
+  <!-- Haare / Pony -->
+  <path d="M53 86 C52 52 76 42 95 42 C118 42 140 54 137 86 C130 72 122 66 114 64 C110 72 100 74 92 66 C84 74 70 76 62 70 C58 74 55 80 53 86 Z" fill="#8A4B22" stroke="#1A1A1A" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M74 52 Q86 46 98 48" fill="none" stroke="#B46A35" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Augen (Blick zur Seite, verschmitzt) -->
+  <ellipse cx="80" cy="92" rx="8" ry="10" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2.5"/>
+  <ellipse cx="106" cy="92" rx="8" ry="10" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2.5"/>
+  <circle cx="84" cy="94" r="4.5" fill="#1A1A1A"/>
+  <circle cx="110" cy="94" r="4.5" fill="#1A1A1A"/>
+  <circle cx="85.5" cy="92.5" r="1.5" fill="#FFFFFF"/>
+  <circle cx="111.5" cy="92.5" r="1.5" fill="#FFFFFF"/>
+  <!-- Augenbrauen, eine hochgezogen -->
+  <path d="M71 78 Q79 74 87 78" fill="none" stroke="#1A1A1A" stroke-width="3" stroke-linecap="round"/>
+  <path d="M98 74 Q106 68 115 74" fill="none" stroke="#1A1A1A" stroke-width="3" stroke-linecap="round"/>
+  <!-- Wangen -->
+  <circle cx="70" cy="108" r="6" fill="#F4A0A8"/>
+  <circle cx="120" cy="108" r="5" fill="#F4A0A8"/>
+  <!-- Mund: tuschelnd offen, zur Hand hin -->
+  <path d="M100 112 Q112 110 120 114 Q112 126 102 118 Z" fill="#9E2B3A" stroke="#1A1A1A" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <!-- Hand am Mund (gewölbt, tuschelnd) -->
+  <path d="M128 120 Q126 102 134 94 Q140 88 146 94 L150 112 Q152 126 140 128 Q132 128 128 120 Z" fill="#F6C9A0" stroke="#1A1A1A" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M141 104 L150 103 M142 112 L151 112 M141 120 L149 121" stroke="#1A1A1A" stroke-width="2" stroke-linecap="round"/>
+</svg>

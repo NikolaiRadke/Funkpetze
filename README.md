@@ -188,6 +188,7 @@ Where to find things:
 | `main/oxocard/oxo_ble.c` | Bluetooth scan and tracker detection |
 | `main/oxocard/oxo_text.h` | All texts, one column per language |
 | `main/oxocard/oxo_lcd.c` | Display driver (ST7789) and fonts |
+| `main/oxocard/splash.svg` | Start image; `mksplash.py` turns it into `splash.h` |
 | `main/oxocard/tools/` | Measurement scripts used to calibrate the device test |
 | `sdkconfig.defaults.oxocard` | Build configuration (460800 baud, BLE, memory) |
 
@@ -206,6 +207,7 @@ language to `LANGS`. One line holds 17 characters in normal text and 8 in large 
 - **ESP-SDR:** [ESPARGOS project](https://espargos.net/espsdr/), on which all reception is based.
   Funkpetze is based on ESP-SDR commit `3ab3b65`.
 - **Display fonts:** bitmaps generated from DejaVu Sans Mono (DejaVu fonts license)
+- **Start image:** phone icon from Material Icons "call" (Apache-2.0)
 
 Like ESP-SDR, Funkpetze is licensed under the **GNU General Public License, version 3 or later**
 (`GPL-3.0-or-later`), see [LICENSE](LICENSE). Third-party code keeps its own license, including the

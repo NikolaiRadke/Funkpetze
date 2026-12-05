@@ -47,6 +47,7 @@
  * 1.0 (= 3.15): erste Veröffentlichung; Infoseite nennt ESP-SDR.
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
+ * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
  * BLE-Test: dritte Seite "Bluetooth" (links/rechts hinter 2,4 GHz). Dort ruht das SDR,
  * stattdessen läuft ein passiver BLE-Scan über den Bluetooth-Empfänger des ESP32.
@@ -62,6 +63,7 @@
 #include "oxo_lcd.h"
 #include "oxo_ble.h"
 #include "oxo_text.h"
+#include "splash.h"
 #include "nvs.h"
 #include "esp_heap_caps.h"
 #include "spectrum_fft.h"
@@ -708,6 +710,24 @@ static void home_row(uint16_t *row, int y, void *ctx) {
     }
 }
 
+/* Startbild beim Einschalten: Maskottchen aus splash.h (RGB565, lauflängenkodiert).
+ * lcd_render liefert die Zeilen der Reihe nach, der Dekoder läuft einfach weiter. */
+static void splash_img_row(uint16_t *row, int y, void *ctx) {
+    static size_t pos;
+    static int left;
+    static uint16_t color;
+    if (y == 0) pos = 0, left = 0;
+    for (int x = 0; x < LCD_W; x++) {
+        if (!left && pos + 2 < sizeof(splash_rle)) {
+            left = splash_rle[pos];
+            color = (uint16_t)(splash_rle[pos + 1] | splash_rle[pos + 2] << 8);
+            pos += 3;
+        }
+        row[x] = color;
+        if (left) left--;
+    }
+}
+
 static bool home_info; /* Mitte auf der Startseite: Autor, Projektseite, freier Speicher */
 
 static void draw_home(void) {
@@ -1288,8 +1308,12 @@ static void ui_task(void *arg) {
         vTaskDelete(NULL);
         return;
     }
+    lcd_render(splash_img_row, NULL, NULL, 0); /* Startbild */
+    int64_t splash_t = esp_timer_get_time();
     heat_init();
     dsp_init();
+    int64_t rest = 2500000 - (esp_timer_get_time() - splash_t);
+    if (rest > 0) vTaskDelay(pdMS_TO_TICKS(rest / 1000));
     sel = PAGE_HOME; /* Start auf der Startseite */
     lang_load();
     bool host_shown = false;
