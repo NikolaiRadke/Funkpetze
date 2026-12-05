@@ -22,7 +22,7 @@ def main():
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
-    catalog = json.loads((ROOT / 'firmware-targets.json').read_text())
+    catalog = json.loads((ROOT / 'config' / 'firmware-targets.json').read_text())
     if args.matrix:
         print(json.dumps({'include': catalog['profiles']}, separators=(',', ':')))
         return
@@ -46,7 +46,7 @@ def main():
         command.append('--preview')
     command += ['-C', str(ROOT), '-B', str(build), '-DIDF_TARGET=' + profile['target'],
                 '-DSDKCONFIG=' + str(build / 'sdkconfig'),
-                '-DSDKCONFIG_DEFAULTS=' + str(ROOT / profile.get('sdkconfig', 'sdkconfig.defaults.' + profile['target'])),
+                '-DSDKCONFIG_DEFAULTS=' + str(ROOT / 'config' / profile.get('sdkconfig', 'sdkconfig.defaults.' + profile['target'])),
                 '-DESP_SDR_STREAMING=' + ('ON' if profile.get('streaming') else 'OFF')]
     if not profile.get('streaming'):
         command += ['-DRING_PROBE=OFF', '-DSAMPLE_RATE_PROBE=OFF', '-DFILTER_REGISTER_PROBE=OFF',

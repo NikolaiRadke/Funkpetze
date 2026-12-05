@@ -4,7 +4,7 @@
 #include "soc/soc.h"
 
 /* These private ABIs and offsets belong to the PHY archives pinned in
- * firmware-targets.json. A table rebuild alone retains the previous DC
+ * config/firmware-targets.json. A table rebuild alone retains the previous DC
  * measurements (for example, state bit 0x80 on the newer Wi-Fi PHYs).
  *
  * Calibration normally tunes fixed reference channels internally. Restrict

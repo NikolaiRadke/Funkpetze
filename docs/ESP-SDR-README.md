@@ -109,7 +109,7 @@ A few practical notes:
 
 ## Build and flash
 
-[firmware-targets.json](firmware-targets.json) lists every firmware variant
+[firmware-targets.json](../config/firmware-targets.json) lists every firmware variant
 and the ESP-IDF commit it is pinned to. Check out that commit, run
 `install.sh <target>` and source `export.sh`. Then build each chip in its own
 build directory:
@@ -117,7 +117,7 @@ build directory:
 ```sh
 idf.py -B build-s3 -DIDF_TARGET=esp32s3 \
   -DSDKCONFIG=build-s3/sdkconfig \
-  -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.esp32s3 build
+  -DSDKCONFIG_DEFAULTS=config/sdkconfig.defaults.esp32s3 build
 idf.py -B build-s3 -p /dev/ttyACM0 flash
 ```
 

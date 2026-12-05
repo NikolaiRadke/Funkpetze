@@ -15,6 +15,11 @@ if(ESP_SDR_STREAMING)
 else()
     set(ENV{IDF_COMPONENT_MANAGER} "0")
 endif()
+# Konfigurationsvorgaben liegen in config/. Ohne -DSDKCONFIG_DEFAULTS gilt config/sdkconfig.defaults;
+# ESP-IDF lädt dazu config/sdkconfig.defaults.<target>. Funkpetze: config/sdkconfig.defaults.oxocard.
+if(NOT DEFINED SDKCONFIG_DEFAULTS)
+    set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/config/sdkconfig.defaults")
+endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 idf_build_set_property(MINIMAL_BUILD ON)
 idf_build_set_property(ESP_SDR_STREAMING "${ESP_SDR_STREAMING}")

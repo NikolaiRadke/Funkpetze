@@ -173,7 +173,7 @@ Funkpetze is a fork of ESP-SDR. You need ESP-IDF at commit `25fe69f946311abdaf9a
 
     git submodule update --init
     IDF_COMPONENT_MANAGER=0 idf.py -B build-oxo -DIDF_TARGET=esp32 \
-      -DSDKCONFIG=build-oxo/sdkconfig -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.oxocard build
+      -DSDKCONFIG=build-oxo/sdkconfig -DSDKCONFIG_DEFAULTS=config/sdkconfig.defaults.oxocard build
 
 Single image for flashing at 0x0:
 
@@ -192,7 +192,7 @@ Where to find things:
 | `main/oxocard/oxo_lcd.c` | Display driver (ST7789) and fonts |
 | `main/oxocard/splash.svg` | Start image; `mksplash.py` turns it into `splash.h` |
 | `main/oxocard/tools/` | Measurement scripts used to calibrate the device test |
-| `sdkconfig.defaults.oxocard` | Build configuration (460800 baud, BLE, memory) |
+| `config/sdkconfig.defaults.oxocard` | Build configuration (460800 baud, BLE, memory); the other files in `config/` belong to the ESP-SDR builds for other chips |
 
 Changes to the original ESP-SDR outside `main/oxocard/` are guarded by `CONFIG_ESP_SDR_OXOCARD`.
 The original ESP-SDR documentation is in [docs/ESP-SDR-README.md](docs/ESP-SDR-README.md).

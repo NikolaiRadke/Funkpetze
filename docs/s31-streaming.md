@@ -17,12 +17,12 @@ does not speak the serial burst protocol.
 ## Build, flash, connect
 
 The streaming firmware relies on internal PHY interfaces that are not a stable
-Espressif API, so use the ESP-IDF commit pinned in `firmware-targets.json`.
+Espressif API, so use the ESP-IDF commit pinned in `config/firmware-targets.json`.
 
 ```sh
 idf.py --preview -B build-stream -DIDF_TARGET=esp32s31 \
   -DESP_SDR_STREAMING=ON -DSDKCONFIG=build-stream/sdkconfig \
-  -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.esp32s31-stream build
+  -DSDKCONFIG_DEFAULTS=config/sdkconfig.defaults.esp32s31-stream build
 idf.py --preview -B build-stream -p /dev/ttyUSB0 -b 115200 flash
 ```
 
