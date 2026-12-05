@@ -17,7 +17,9 @@ extern uint8_t oxo_lang;
     X(S_INFO,        "Info",                  "Info")                 \
     X(S_BROWSE,      "blättern",              "browse")               \
     X(S_USES_SDR,    "nutzt ESP-SDR",         "uses ESP-SDR")         \
-    X(S_RAM_FREE,    "RAM frei %u kB",        "RAM free %u kB")       \
+    X(S_RAM_FREE,    "RAM %u kB frei",        "RAM %u kB free")       \
+    X(S_PSRAM_FREE,  "PSRAM %u,%u MB frei",   "PSRAM %u.%u MB free")  \
+    X(S_NO_PSRAM,    "kein PSRAM",            "no PSRAM")             \
     X(S_BACK,        "Mitte: zurück",         "Center: back")         \
     X(S_GAIN,        "V%d",                   "G%d")                  \
     X(S_SELECT_TAG,  "Wahl",                  "pick")                 \

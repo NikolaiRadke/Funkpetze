@@ -47,6 +47,7 @@
  * 1.0 (= 3.15): erste Veröffentlichung; Infoseite nennt ESP-SDR.
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
+ * 1.0: PSRAM (2 MB) und 8 MB Flash der Oxocard genutzt; Infoseite zeigt RAM und PSRAM.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
  * BLE-Test: dritte Seite "Bluetooth" (links/rechts hinter 2,4 GHz). Dort ruht das SDR,
@@ -735,13 +736,23 @@ static void draw_home(void) {
     if (home_info) {
         char s[40];
         text(4, 2, 2, C_ACCENT, "Funkpetze 1.0");
-        text_center(34, 2, C_TEXT, "Nikolai Radke");
-        text_center(66, 2, C_DIM, "github.com/");
-        text_center(92, 2, C_DIM, "NikolaiRadke/");
-        text_center(118, 2, C_DIM, "Funkpetze");
-        text_center(150, 2, C_TEXT, TR(S_USES_SDR));
-        snprintf(s, sizeof(s), TR(S_RAM_FREE), (unsigned)(heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024));
-        text_center(182, 2, C_TEXT, s);
+        text_center(32, 2, C_TEXT, "Nikolai Radke");
+        text_center(60, 2, C_DIM, "github.com/");
+        text_center(84, 2, C_DIM, "NikolaiRadke/");
+        text_center(108, 2, C_DIM, "Funkpetze");
+        text_center(136, 2, C_TEXT, TR(S_USES_SDR));
+        /* Freier Speicher: internes RAM und PSRAM getrennt */
+        snprintf(s, sizeof(s), TR(S_RAM_FREE), (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+        text_center(162, 2, C_TEXT, s);
+        size_t ps = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+        if (ps)
+        {
+            unsigned kb = (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
+            snprintf(s, sizeof(s), TR(S_PSRAM_FREE), kb / 1024, (kb % 1024) * 10 / 1024);
+        }
+        else
+            snprintf(s, sizeof(s), "%s", TR(S_NO_PSRAM));
+        text_center(186, 2, C_TEXT, s);
         text(4, FOOT_Y + 2, 2, C_DIM, TR(S_BACK));
         lcd_render(text_row_bg, NULL, texts, ntext);
         return;
