@@ -11,8 +11,8 @@ interface on top, so everything runs on the Oxocard itself, without a PC.
   
 🆕 What's new?  
 * **04.12.2026** Release **V1.0**. Have fun with Funkpetze.    
-    -- More news? Check the [newsblog](https://github.com/NikolaiRadke/Funkpetze/blob/main/NEWS.md).
-
+    -- More news? Check the [newsblog](https://github.com/NikolaiRadke/Funkpetze/blob/main/NEWS.md).  
+  
 ![All screens](docs/funkpetze/00_overview.png)
 
 ## What it does
