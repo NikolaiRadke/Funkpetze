@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- DECT calibration is measured once per tuning and then reloaded: DECT frame time 67 → 43 ms.
+
 ## 1.1 (05.12.2026)
 
 - Both CPU cores in use: the display is drawn on one core while the other keeps measuring.

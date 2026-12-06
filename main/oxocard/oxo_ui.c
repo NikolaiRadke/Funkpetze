@@ -48,6 +48,8 @@
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
+ * nach 1.1: DECT-Kalibrierung je Abstimmung gemerkt und zurückgeladen statt neu gemessen
+ *      (rx_recalibrate_cached): DECT 67 -> 43 ms je Bild, Peilen unverändert gut.
  * 1.1: PSRAM (2 MB) und 8 MB Flash der Oxocard genutzt; Infoseite zeigt RAM und PSRAM.
  * 1.1: Schneller: Display mit zwei Streifenpuffern (45 -> 31 ms), eine Kalibrierung für das
  *      ganze 2,4-GHz-Band (Umstimmen 69 -> 3 ms), Gleichanteil je FFT-Block abgezogen.

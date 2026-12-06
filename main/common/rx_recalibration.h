@@ -16,3 +16,12 @@ bool rx_recalibration_stale(void);
 /* H2 only: call once during boot, before exposing receive commands. Its PHY
  * needs separate startup IQ corrections for each RF gain group. */
 void rx_h2_calibrate_iq_at_boot(void);
+
+#if CONFIG_ESP_SDR_OXOCARD && CONFIG_IDF_TARGET_ESP32
+/* Oxocard: wie rx_recalibrate, merkt sich aber das Messergebnis je Frequenz und lädt
+ * es beim nächsten Mal zurück, statt neu zu messen (DECT wechselt je Bild zwischen zwei
+ * Abstimmungen). Ältere Einträge als 60 s werden neu gemessen. */
+void rx_recalibrate_cached(unsigned mhz);
+/* Gemerkte Ergebnisse verwerfen (z. B. nach Bluetooth oder PHY-Neustart) */
+void rx_cal_cache_clear(void);
+#endif

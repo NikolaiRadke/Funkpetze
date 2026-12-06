@@ -220,7 +220,13 @@ static void tune_rx(unsigned mhz) {
     if (mhz >= 2400 && mhz <= 2500) cal_mhz = 2442;
 #endif
     if (calibrated_mhz != cal_mhz || rx_recalibration_stale()) {
+#if CONFIG_ESP_SDR_OXOCARD
+        /* Hat die PHY selbst nachkalibriert (stale bei gleicher Frequenz), gilt nichts Gemerktes mehr */
+        if (calibrated_mhz == cal_mhz) rx_cal_cache_clear();
+        rx_recalibrate_cached(cal_mhz); /* DECT wechselt je Bild zwischen 1882 und 1902 MHz */
+#else
         rx_recalibrate(cal_mhz);
+#endif
         calibrated_mhz = cal_mhz;
     }
     rx_lo_plan_t plan = rx_lo_plan(mhz);
@@ -339,7 +345,8 @@ void oxo_radio_release(void) {
     hardware_agc = true;
     rx_filter = -1;
     rx_ready = false;
-    calibrated_mhz = 0; /* der PHY-Neustart verwirft auch die Kalibrierung */
+    calibrated_mhz = 0;
+    rx_cal_cache_clear(); /* der PHY-Neustart verwirft auch die Kalibrierung */
     esp_phy_load_cal_and_init();
 }
 void oxo_radio_after_bt(void) {
@@ -357,6 +364,7 @@ void oxo_radio_after_bt(void) {
     rx_filter = -1;
     rx_ready = false;
     calibrated_mhz = 0;
+    rx_cal_cache_clear();
 }
 unsigned oxo_radio_gain_max(void) {
     return gain_max;
