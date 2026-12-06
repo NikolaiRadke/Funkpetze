@@ -48,6 +48,7 @@
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
+ * nach 1.1: FFT auf Kern 0: Kern 1 schneidet mit und wählt die Blöcke, Kern 0 rechnet.
  * nach 1.1: Bluetooth-Seite ohne „BT startet ...“ (stand über den ersten Geräten).
  * nach 1.1: DECT-Kalibrierung je Abstimmung gemerkt und zurückgeladen statt neu gemessen
  *      (rx_recalibrate_cached): DECT 67 -> 43 ms je Bild, Peilen unverändert gut.
@@ -211,7 +212,7 @@ static void dsp_init(void) {
 static inline int32_t iq_i(uint32_t w) { return (int32_t)(w << 22) >> 22; }
 static inline int32_t iq_q(uint32_t w) { return (int32_t)(w << 12) >> 22; }
 
-static void fft_block(const uint32_t *w) {
+static void fft_block(const uint32_t *w, int16_t *fftbuf, uint32_t *pmax) {
     /* Gleichanteil (DC) des Blocks abziehen: Ohne eigene Kalibrierung je Abschnitt bliebe
      * sonst ein Rest, der durch die Fensterung als Hügel um die Abschnittsmitte verschmiert. */
     int32_t si = 0, sq = 0;
@@ -231,6 +232,47 @@ static void fft_block(const uint32_t *w) {
         unsigned bin = bitrev[j];
         if (p > pmax[bin]) pmax[bin] = p;
     }
+}
+
+/* ---- FFT auf Kern 0 ----
+ * Kern 1 schneidet mit und wählt die Blöcke; ein Task auf Kern 0 rechnet ihre FFTs in ein
+ * eigenes Maximum (pmax_w), während Kern 1 schon den nächsten Mitschnitt macht. Am Ende
+ * einer Messung wartet Kern 1 auf alle Aufträge und führt beide Maxima zusammen. */
+#define DSP_SLOTS 2
+static struct {
+    uint32_t blk[4][NFFT];
+    int n;
+} dsp_job[DSP_SLOTS];
+static QueueHandle_t dsp_queue, dsp_free;
+static uint32_t pmax_w[NFFT];
+static int16_t fftbuf_w[2 * NFFT] __attribute__((aligned(16)));
+
+static void dsp_task(void *arg) {
+    for (;;) {
+        int slot;
+        xQueueReceive(dsp_queue, &slot, portMAX_DELAY);
+        for (int k = 0; k < dsp_job[slot].n; k++) fft_block(dsp_job[slot].blk[k], fftbuf_w, pmax_w);
+        xQueueSend(dsp_free, &slot, portMAX_DELAY);
+    }
+}
+
+static void dsp_start(void) {
+    dsp_queue = xQueueCreate(DSP_SLOTS, sizeof(int));
+    dsp_free = xQueueCreate(DSP_SLOTS, sizeof(int));
+    for (int i = 0; i < DSP_SLOTS; i++) xQueueSend(dsp_free, &i, 0);
+    xTaskCreatePinnedToCore(dsp_task, "dsp", 3072, NULL, 1, NULL, 0);
+}
+
+/* Alle Aufträge abwarten (Kern 0 ist dann untätig) und sein Maximum übernehmen */
+static void dsp_collect(void) {
+    if (!dsp_queue) return;
+    int slots[DSP_SLOTS];
+    for (int i = 0; i < DSP_SLOTS; i++) xQueueReceive(dsp_free, &slots[i], portMAX_DELAY);
+    for (unsigned k = 0; k < NFFT; k++) {
+        if (pmax_w[k] > pmax[k]) pmax[k] = pmax_w[k];
+        pmax_w[k] = 0;
+    }
+    for (int i = 0; i < DSP_SLOTS; i++) xQueueSend(dsp_free, &slots[i], 0);
 }
 
 /* Eine Aufnahme auswerten: Statt alle 63 Blöcke zu transformieren, nur die drei
@@ -261,10 +303,17 @@ static void process_capture(const uint32_t *w) {
     }
     lfsr = (lfsr >> 1) ^ (-(lfsr & 1u) & 0xb400u);
     pick[3] = lfsr % BLOCKS;
-    for (int k = 0; k < 4; k++) {
-        if (k == 3 && (pick[3] == pick[0] || pick[3] == pick[1] || pick[3] == pick[2])) break;
-        fft_block(w + pick[k] * NFFT);
-    }
+    int n = 4;
+    if (pick[3] == pick[0] || pick[3] == pick[1] || pick[3] == pick[2]) n = 3;
+    /* Kern 0 rechnet die FFTs, wenn ein Auftragsplatz frei ist; sonst rechnet Kern 1 selbst.
+     * Die Blöcke werden kopiert, weil der nächste Mitschnitt den Puffer überschreibt. */
+    int slot;
+    if (dsp_queue && xQueueReceive(dsp_free, &slot, 0) == pdTRUE) {
+        for (int k = 0; k < n; k++) memcpy(dsp_job[slot].blk[k], w + pick[k] * NFFT, NFFT * 4);
+        dsp_job[slot].n = n;
+        xQueueSend(dsp_queue, &slot, portMAX_DELAY);
+    } else
+        for (int k = 0; k < n; k++) fft_block(w + pick[k] * NFFT, fftbuf, pmax);
 }
 
 /* Firmware-Bins -> Anzeige. Wie der Browser-Viewer: Anzeige-Bin k zeigt
@@ -314,7 +363,10 @@ static bool measure(const band_t *b, int count) {
         lock_wait_us += 0.05f * ((float)(tl - t) - lock_wait_us);
         bool ok = oxo_radio_capture(CAP_SAMPLES, b->rate, &w);
         lcd_rf_unlock();
-        if (!ok) return false;
+        if (!ok) {
+            dsp_collect(); /* offene Aufträge abschließen, Maximum von Kern 0 zurücksetzen */
+            return false;
+        }
         int64_t t2 = esp_timer_get_time();
         process_capture(w);
         prof_cur.cap += t2 - t;
@@ -322,6 +374,7 @@ static bool measure(const band_t *b, int count) {
         prof_cur.caps += 1;
     }
     int64_t t = prof_t0();
+    dsp_collect();
     make_codes();
     prof_cur.dsp += esp_timer_get_time() - t;
     return true;
@@ -1488,6 +1541,7 @@ static void ui_task(void *arg) {
     int64_t splash_t = esp_timer_get_time();
     heat_init();
     dsp_init();
+    dsp_start();
     int64_t rest = 2500000 - (esp_timer_get_time() - splash_t);
     if (rest > 0) vTaskDelay(pdMS_TO_TICKS(rest / 1000));
     sel = PAGE_HOME; /* Start auf der Startseite */

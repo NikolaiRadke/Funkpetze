@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- FFT runs on the second core while the first keeps capturing: 2.4 GHz 57 → 49 ms per frame, DECT 43 → 38 ms.
 - Bluetooth page: no more "BT starting ..." overlaying the first devices.
 - DECT calibration is measured once per tuning and then reloaded: DECT frame time 67 → 43 ms.
 

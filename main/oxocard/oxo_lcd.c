@@ -104,7 +104,7 @@ bool lcd_init(void) {
     job_ready = xSemaphoreCreateBinary();
     rf_mutex = xSemaphoreCreateMutex();
     xSemaphoreGive(job_free);
-    xTaskCreatePinnedToCore(render_task, "lcd", 3072, NULL, 1, NULL, 0);
+    xTaskCreatePinnedToCore(render_task, "lcd", 3072, NULL, 2, NULL, 0); /* vor der FFT auf Kern 0: Zeichnen wartet meist auf den DMA, die FFT füllt die Lücken */
     esp_lcd_panel_disp_on_off(panel, true);
     /* Hintergrundlicht ohne PWM: dauerhaft an, damit es nicht ins Spektrum streut. */
     gpio_set_level(PIN_BL, 1);
