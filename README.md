@@ -10,7 +10,7 @@ path of the ESP32's own Wi-Fi/Bluetooth receiver to capture raw I/Q samples. Fun
 interface on top, so everything runs on the Oxocard itself, without a PC.
   
 🆕 What's new?  
-* **05.12.2026** Release **V1.1**: twice the listening time thanks to both CPU cores, a clean DECT view and a fixed Bluetooth side effect.    
+* **06.12.2026** Release **V1.2**: new Wi-Fi page with network locating, network names in the 2.4 GHz spectrum and pick by channel.
     -- More news? Check the [newsblog](https://github.com/NikolaiRadke/Funkpetze/blob/main/NEWS.md).  
   
 ## What it does
