@@ -1,4 +1,4 @@
-/* Funkpetze 1.1 – Oberfläche für die Oxocard Connect (Entwicklungsstände siehe unten)
+/* Funkpetze 1.2 – Oberfläche für die Oxocard Connect (Entwicklungsstände siehe unten)
  *
  * 2.0 = Signalverarbeitung exakt wie Stufe 1.0 (Werksfilter, Verstärkung 40,
  * Maximum über die energiereichsten Blöcke). Geändert gegenüber 1.0 nur:
@@ -48,17 +48,6 @@
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
- * nach 1.1: 2,4 GHz, Auswahlmodus: Name des stärksten WLANs auf dem Kanal an der Markierung
- *      (bei Bedarf einmal ~2 s WLAN-Scan beim Betreten des Auswahlmodus).
- * nach 1.1: WLAN-Seite nach Bluetooth: Netze in der Nähe mit Kanal und Signalbalken (passiver
- *      Scan, die Petze sendet nichts); ein Netz lässt sich wie ein Bluetooth-Gerät peilen.
- * nach 1.1: Auswahlmodus: hoch/runter springt von Kanal zu Kanal (DECT 0-9, WLAN 1-13), auch
- *      ohne Spitze; Fußzeile zeigt Kanal und Mittenfrequenz, Peilen nimmt die genaue Mitte.
- * nach 1.1: Skalenstriche unter dem Spektrum alle grau (die weißen sahen wie Signale aus).
- * nach 1.1: FFT auf Kern 0: Kern 1 schneidet mit und wählt die Blöcke, Kern 0 rechnet.
- * nach 1.1: Bluetooth-Seite ohne „BT startet ...“ (stand über den ersten Geräten).
- * nach 1.1: DECT-Kalibrierung je Abstimmung gemerkt und zurückgeladen statt neu gemessen
- *      (rx_recalibrate_cached): DECT 67 -> 43 ms je Bild, Peilen unverändert gut.
  * 1.1: PSRAM (2 MB) und 8 MB Flash der Oxocard genutzt; Infoseite zeigt RAM und PSRAM.
  * 1.1: Schneller: Display mit zwei Streifenpuffern (45 -> 31 ms), eine Kalibrierung für das
  *      ganze 2,4-GHz-Band (Umstimmen 69 -> 3 ms), Gleichanteil je FFT-Block abgezogen.
@@ -72,6 +61,17 @@
  *      weitermisst; SPI-Übertragung und Mitschnitt schließen sich gegenseitig aus.
  * 1.1: Beim Verlassen der Bluetooth-Seite Bluetooth ganz aus und WLAN-Treiber neu: beseitigt
  *      den Gleichspannungsversatz (Hügel an den Abschnittsmitten), den es seit 2.6 gab.
+ * 1.2: 2,4 GHz, Auswahlmodus: Name des stärksten WLANs auf dem Kanal an der Markierung
+ *      (bei jedem Betreten des Auswahlmodus ein WLAN-Scan, ~2 s).
+ * 1.2: WLAN-Seite nach Bluetooth: Netze in der Nähe mit Kanal und Signalbalken (passiver
+ *      Scan, die Petze sendet nichts); ein Netz lässt sich wie ein Bluetooth-Gerät peilen.
+ * 1.2: Auswahlmodus: hoch/runter springt von Kanal zu Kanal (DECT 0-9, WLAN 1-13), auch
+ *      ohne Spitze; Fußzeile zeigt Kanal und Mittenfrequenz, Peilen nimmt die genaue Mitte.
+ * 1.2: Skalenstriche unter dem Spektrum alle grau (die weißen sahen wie Signale aus).
+ * 1.2: FFT auf Kern 0: Kern 1 schneidet mit und wählt die Blöcke, Kern 0 rechnet.
+ * 1.2: Bluetooth-Seite ohne „BT startet ...“ (stand über den ersten Geräten).
+ * 1.2: DECT-Kalibrierung je Abstimmung gemerkt und zurückgeladen statt neu gemessen
+ *      (rx_recalibrate_cached): DECT 67 -> 43 ms je Bild, Peilen unverändert gut.
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
  * BLE-Test: dritte Seite "Bluetooth" (links/rechts hinter 2,4 GHz). Dort ruht das SDR,
  * stattdessen läuft ein passiver BLE-Scan über den Bluetooth-Empfänger des ESP32.
@@ -82,7 +82,8 @@
  *   hoch/runter   Verstärkung
  *   Mitte kurz    Ansicht wechseln (Spektrum <-> Übersicht)
  *   Mitte lang    Spitzenwerte löschen
- * Solange der PC (ESP-WebSDR) Befehle schickt, gehört ihm das Funkteil. */
+ * Solange der PC (ESP-WebSDR) Befehle schickt, gehört ihm das Funkteil.
+ */
 #include "oxo_radio.h"
 #include "oxo_lcd.h"
 #include "oxo_ble.h"
@@ -642,9 +643,9 @@ static void chan_step(int dir) { /* dir +1 = nächster Kanal zu höheren Frequen
     mark_x = (int)((int64_t)(best_khz - v->lo_khz) * LCD_W / (v->hi_khz - v->lo_khz));
 }
 
-/* 2,4 GHz, Auswahlmodus: Name des stärksten WLANs auf dem Kanal an der Markierung. Die
- * Namen kommen aus dem WLAN-Scan; sind sie älter als 5 min, scannt die Petze beim Betreten
- * des Auswahlmodus einmal alle Kanäle (~2 s, das Spektrum steht so lange). */
+/* 2,4 GHz, Auswahlmodus: Name des stärksten WLANs auf dem Kanal an der Markierung. Beim
+ * Betreten des Auswahlmodus scannt die Petze jedes Mal einmal alle Kanäle (~2 s, das
+ * Spektrum steht so lange); Namen älter als 5 min werden nicht mehr gezeigt. */
 #define WIFI_NAMES_MAX_AGE 300000000LL
 static bool wifi_names_pending, wifi_names_scanning;
 static void wifi_names_label(char *out, size_t n) {
@@ -1007,7 +1008,7 @@ static void draw_home(void) {
     }
     if (home_info) {
         char s[40];
-        text(4, 2, 2, C_ACCENT, "Funkpetze 1.1");
+        text(4, 2, 2, C_ACCENT, "Funkpetze 1.2");
         text_center(32, 2, C_TEXT, "Nikolai Radke");
         text_center(60, 2, C_DIM, "github.com/");
         text_center(84, 2, C_DIM, "NikolaiRadke/");
@@ -1030,7 +1031,7 @@ static void draw_home(void) {
         return;
     }
     text_center(22, 2, C_ACCENT, "Funkpetze");
-    text_center(54, 2, C_TEXT, "Version 1.1");
+    text_center(54, 2, C_TEXT, "Version 1.2");
     text(112, 100, 2, C_PAD_UD, TR(S_LANG_LABEL));
     text(112, 124, 2, C_PAD_UD, TR(S_LANG_NAME));
     text(112, 160, 2, C_PAD_LR, TR(S_BROWSE));
@@ -1721,9 +1722,7 @@ static void handle(uint8_t e) {
             mode = MODE_SELECT;
             mark_x = peak_col(); /* stärkste Spitze als Startpunkt */
             mark_chan = -1;
-            int64_t last = wifi_last_full_us();
-            if (is_wifi_view(&bands[sel]) && (!last || esp_timer_get_time() - last > WIFI_NAMES_MAX_AGE))
-                wifi_names_pending = true;
+            if (is_wifi_view(&bands[sel])) wifi_names_pending = true; /* bei jedem Betreten frisch scannen */
         } else
             view = VIEW_SPECTRUM;
         break;
