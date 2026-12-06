@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pick mode: up/down jumps from channel to channel (DECT 0–9, Wi-Fi 1–13), so any channel can be located, not only peaks.
+- Axis ticks under the spectrum are grey; the white ones looked like signals.
 - FFT runs on the second core while the first keeps capturing: 2.4 GHz 57 → 49 ms per frame, DECT 43 → 38 ms.
 - Bluetooth page: no more "BT starting ..." overlaying the first devices.
 - DECT calibration is measured once per tuning and then reloaded: DECT frame time 67 → 43 ms.

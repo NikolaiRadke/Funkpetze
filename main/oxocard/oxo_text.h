@@ -23,6 +23,7 @@ extern uint8_t oxo_lang;
     X(S_BACK,        "Mitte: zurück",         "Center: back")         \
     X(S_GAIN,        "V%d",                   "G%d")                  \
     X(S_SELECT_TAG,  "Wahl",                  "pick")                 \
+    X(S_CH_SHORT,    "K",                     "Ch")                   \
     X(S_QUIET,       "ruhig",                 "quiet")                \
     X(S_LOCATE,      "Peilen",                "Locate")               \
     X(S_OVERVIEW,    "Übersicht",             "Overview")             \

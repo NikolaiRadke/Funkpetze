@@ -48,6 +48,9 @@
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
+ * nach 1.1: Auswahlmodus: hoch/runter springt von Kanal zu Kanal (DECT 0-9, WLAN 1-13), auch
+ *      ohne Spitze; Fußzeile zeigt Kanal und Mittenfrequenz, Peilen nimmt die genaue Mitte.
+ * nach 1.1: Skalenstriche unter dem Spektrum alle grau (die weißen sahen wie Signale aus).
  * nach 1.1: FFT auf Kern 0: Kern 1 schneidet mit und wählt die Blöcke, Kern 0 rechnet.
  * nach 1.1: Bluetooth-Seite ohne „BT startet ...“ (stand über den ersten Geräten).
  * nach 1.1: DECT-Kalibrierung je Abstimmung gemerkt und zurückgeladen statt neu gemessen
@@ -536,8 +539,8 @@ static void spectrum_row(uint16_t *row, int y, void *ctx) {
             int x = (int)((int64_t)(f - lo) * LCD_W / span);
             bool major = f % big == 0;
             if (y < AXIS_Y + (major ? 5 : 2)) {
-                row[x] = major ? C_TEXT : C_DIM;
-                if (major && x + 1 < LCD_W) row[x + 1] = C_TEXT;
+                row[x] = C_DIM; /* grau: weiße Striche sahen wie Signale aus; lang = 10/50 MHz */
+                if (major && x + 1 < LCD_W) row[x + 1] = C_DIM;
             }
         }
         return;
@@ -612,6 +615,28 @@ static int level_at_w(int k, int w) {
  * Punkt in ±1 MHz, mindestens 6 dB über dem Rauschen und mindestens 6 dB über dem
  * tiefsten Punkt in ±2 MHz. So springt der Marker über die Zacken einer breiten
  * WLAN-Beule hinweg zu deutlich abgesetzten Spitzen. Keine gefunden: Marker bleibt. */
+/* Kanäle zum Ansteuern im Auswahlmodus (hoch/runter): DECT 0-9 (1897,344 MHz abwärts in
+ * 1,728-MHz-Schritten), WLAN 1-13 (2412 MHz + 5 MHz je Kanal) */
+static int mark_chan = -1, mark_chan_khz; /* -1: Markierung steht nicht auf einem Kanal */
+static int chan_khz(const view_t *v, int n) {
+    return is_wifi_view(v) ? 2412000 + 5000 * (n - 1) : 1897344 - 1728 * n;
+}
+static void chan_step(int dir) { /* dir +1 = nächster Kanal zu höheren Frequenzen */
+    const view_t *v = &bands[sel];
+    int first = is_wifi_view(v) ? 1 : 0, last = is_wifi_view(v) ? 13 : 9;
+    int cur = mark_chan >= 0 ? mark_chan_khz : col_khz(v, mark_x), best = -1, best_khz = 0;
+    for (int n = first; n <= last; n++) {
+        int f = chan_khz(v, n);
+        if (f < v->lo_khz || f >= v->hi_khz) continue;
+        if (dir > 0 ? f > cur + 1 : f < cur - 1)
+            if (best < 0 || (dir > 0 ? f < best_khz : f > best_khz)) best = n, best_khz = f;
+    }
+    if (best < 0) return;
+    mark_chan = best;
+    mark_chan_khz = best_khz;
+    mark_x = (int)((int64_t)(best_khz - v->lo_khz) * LCD_W / (v->hi_khz - v->lo_khz));
+}
+
 static int next_peak(int from, int dir) {
     int cw = col_width_khz(&bands[sel]), n1 = 1000 / cw, n2 = 2000 / cw;
     if (n1 < 2) n1 = 2;
@@ -661,7 +686,12 @@ static void draw_spectrum(void) {
     int excess = (col_code[pk] - floor_code) / 2;
     if (mode == MODE_SELECT) {
         if (lcd_text_width(vname(b), 2) < 100) text(4 + lcd_text_width(vname(b), 2) + 12, 2, 2, C_MARK, TR(S_SELECT_TAG));
-        fmt_mhz(s, sizeof(s), col_khz(b, mark_x));
+        if (mark_chan >= 0) { /* auf einem Kanal: Nummer und genaue Mittenfrequenz */
+            int f = mark_chan_khz;
+            snprintf(s, sizeof(s), oxo_lang == L_EN ? "%s%d %d.%d" : "%s%d %d,%d", TR(S_CH_SHORT), mark_chan,
+                     f / 1000, (f % 1000) / 100);
+        } else
+            fmt_mhz(s, sizeof(s), col_khz(b, mark_x));
         text(4, FOOT_Y + 2, 2, C_MARK, s);
         snprintf(s, sizeof(s), "%+d", (level_col(mark_x) - floor_code) / 2);
         text_right(LCD_W - 4, FOOT_Y + 2, 2, C_MARK, s);
@@ -712,7 +742,7 @@ static band_t lock_band;      /* Band für die Peil-Abstimmung (40 MS/s) */
 
 static void lock_start(void) {
     const view_t *v = &bands[sel];
-    lock_khz = col_khz(v, mark_x);
+    lock_khz = mark_chan >= 0 ? mark_chan_khz : col_khz(v, mark_x);
     lock_show = lock_max = 0;
     floor_code = -1;
     if (is_wifi_view(v)) { /* 2,4 GHz: Peilfrequenz 4 MHz neben die Mitte holen */
@@ -1474,6 +1504,11 @@ static void handle(uint8_t e) {
     if (view == VIEW_SPECTRUM && mode != MODE_SPECTRUM) {
         if (mode == MODE_SELECT && (e == EV_LEFT || e == EV_RIGHT)) {
             mark_x = next_peak(mark_x, e == EV_LEFT ? -1 : 1);
+            mark_chan = -1;
+            return;
+        }
+        if (mode == MODE_SELECT && (e == EV_UP || e == EV_DOWN)) { /* Kanal für Kanal */
+            chan_step(e == EV_UP ? 1 : -1);
             return;
         }
         if (mode == MODE_SELECT && e == EV_CENTER) {
@@ -1515,6 +1550,7 @@ static void handle(uint8_t e) {
         if (view == VIEW_SPECTRUM) {
             mode = MODE_SELECT;
             mark_x = peak_col(); /* stärkste Spitze als Startpunkt */
+            mark_chan = -1;
         } else
             view = VIEW_SPECTRUM;
         break;
