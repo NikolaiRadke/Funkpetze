@@ -232,7 +232,6 @@ bool ble_get(const uint8_t addr[6], ble_dev_t *out) {
 uint32_t ble_scan_responses(void) { return scan_rsp; }
 
 const char *ble_status(void) {
-    if (status) return status;
-    if (inited && !synced) return TR(S_BLE_START);
-    return NULL;
+    /* Nur Fehler; während des Starts zeigt die Seite „Suche läuft“, solange die Liste leer ist */
+    return status;
 }

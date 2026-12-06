@@ -88,7 +88,6 @@ extern uint8_t oxo_lang;
     X(S_BLE_COMPANY, "Firma %04X",            "Company %04X")         \
     X(S_BLE_NOSCAN,  "Scan geht nicht",       "Scan failed")     \
     X(S_BLE_NOBT,    "BT geht nicht",         "BT failed")   \
-    X(S_BLE_START,   "BT startet ...",        "BT starting ...")
 
 #define OXO_STR_ENUM(id, de, en) id,
 enum { OXO_STRINGS(OXO_STR_ENUM) S_COUNT };
