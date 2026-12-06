@@ -42,6 +42,9 @@ extern uint8_t oxo_lang;
     X(S_BT_RED,      "rot: getrennt!",        "red: separated!")      \
     X(S_BT_YELLOW,   "gelb: Tracker",         "yellow: tracker")      \
     X(S_BT_SELECT,   "Mitte: auswählen",      "Center: select")       \
+    X(S_WIFI,        "WLAN",                  "Wi-Fi")                \
+    X(S_HIDDEN,      "(verborgen)",           "(hidden)")             \
+    X(S_WIFI_LOCK,   "Peilen WLAN",           "Locate Wi-Fi")         \
     X(S_BT_LOCK,     "Peilen BT",             "Locate BT")            \
     X(S_UNKNOWN,     "unbekannt",             "unknown")              \
     X(S_NO_SIGNAL,   "kein Signal",           "no signal")            \

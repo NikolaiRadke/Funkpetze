@@ -48,6 +48,8 @@
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
+ * nach 1.1: WLAN-Seite nach Bluetooth: Netze in der Nähe mit Kanal und Signalbalken (passiver
+ *      Scan, die Petze sendet nichts); ein Netz lässt sich wie ein Bluetooth-Gerät peilen.
  * nach 1.1: Auswahlmodus: hoch/runter springt von Kanal zu Kanal (DECT 0-9, WLAN 1-13), auch
  *      ohne Spitze; Fußzeile zeigt Kanal und Mittenfrequenz, Peilen nimmt die genaue Mitte.
  * nach 1.1: Skalenstriche unter dem Spektrum alle grau (die weißen sahen wie Signale aus).
@@ -82,6 +84,7 @@
 #include "oxo_radio.h"
 #include "oxo_lcd.h"
 #include "oxo_ble.h"
+#include "oxo_wifi.h"
 #include "oxo_text.h"
 #include "splash.h"
 #include "nvs.h"
@@ -1004,10 +1007,11 @@ static void draw_home(void) {
     lcd_render(home_row, NULL, texts, ntext);
 }
 
-#define PAGE_BLE BAND_COUNT
-#define PAGE_TEST (BAND_COUNT + 1)
-#define PAGE_HOME (BAND_COUNT + 2) /* rechts davon kommt wieder DECT */
-#define PAGES    (BAND_COUNT + 3)
+#define PAGE_BLE  BAND_COUNT
+#define PAGE_WIFI (BAND_COUNT + 1)
+#define PAGE_TEST (BAND_COUNT + 2)
+#define PAGE_HOME (BAND_COUNT + 3) /* rechts davon kommt wieder DECT */
+#define PAGES     (BAND_COUNT + 4)
 
 /* ---------- Bluetooth-Seite ----------
  * Liste: Mitte kurz = Auswahl (hoch/runter), Mitte kurz = Peilen, Mitte = zurück. */
@@ -1176,35 +1180,36 @@ static void ble_lock_row(uint16_t *row, int y, void *ctx) {
     }
 }
 
-static void draw_ble_lock(void) {
-    ble_dev_t d;
-    bool found = ble_get(ble_addr, &d);
-    uint32_t age = found ? (ble_now_ms() - d.seen_ms) / 1000 : 0;
+/* Peilansicht für Bluetooth und WLAN. pkts zählt die Messwerte; nur ein neuer Wert
+ * bewegt die Mittelwerte. */
+static void draw_locate(const char *title, bool found, uint32_t age, int rssi, uint32_t pkts, const char *label,
+                        uint16_t label_color, const char *sub) {
     ble_fresh = found && age < 5;
     if (found) {
         if (ble_rate_reset) {
             ble_rate_reset = false;
-            ble_fast = ble_slow = d.rssi;
-            ble_pkts = d.pkts;
+            ble_fast = ble_slow = rssi;
+            ble_pkts = pkts;
         }
-        if (d.pkts != ble_pkts) { /* neue Meldung */
-            ble_pkts = d.pkts;
-            ble_fast += 0.35f * (d.rssi - ble_fast);
-            ble_slow += 0.07f * (d.rssi - ble_slow);
+        if (pkts != ble_pkts) { /* neue Meldung */
+            ble_pkts = pkts;
+            ble_fast += 0.35f * (rssi - ble_fast);
+            ble_slow += 0.07f * (rssi - ble_slow);
         }
         float diff = ble_fast - ble_slow;
         ble_trend = diff > 3 ? 1 : diff < -3 ? -1 : 0;
         if ((int)lroundf(ble_fast) > ble_lock_max) ble_lock_max = (int)lroundf(ble_fast);
-        if (d.label[0]) snprintf(ble_lock_label, sizeof(ble_lock_label), "%s", d.label);
-        ble_lock_alarm = d.alarm;
     }
     int show = (int)lroundf(ble_fast);
     ntext = 0;
     char s[40];
-    text(4, 2, 2, C_ACCENT, TR(S_BT_LOCK));
-    text_center(32, 2, alarm_color(ble_lock_alarm, ble_lock_label[0]), ble_lock_label[0] ? ble_lock_label : TR(S_UNKNOWN));
+    text(4, 2, 2, C_ACCENT, title);
+    char name[40]; /* lange WLAN-Namen kürzen, damit sie in die Zeile passen */
+    snprintf(name, sizeof(name), "%s", label);
+    for (int l = strlen(name); l > 0 && lcd_text_width(name, 2) > LCD_W - 8; l--) name[l - 1] = 0;
+    text_center(32, 2, label_color, name);
     if (found) {
-        snprintf(s, sizeof(s), "%02X:%02X:%02X  %d dBm", ble_addr[2], ble_addr[1], ble_addr[0], show);
+        snprintf(s, sizeof(s), "%s  %d dBm", sub, show);
         text_center(58, 1, C_TEXT, s);
         const stage_t *st = stage_of(show);
         text_center(72, 3, ble_fresh ? st->color : C_DIM, TR(st->name));
@@ -1224,7 +1229,140 @@ static void draw_ble_lock(void) {
     lcd_render(ble_lock_row, NULL, texts, ntext);
 }
 
+static void draw_ble_lock(void) {
+    ble_dev_t d;
+    bool found = ble_get(ble_addr, &d);
+    uint32_t age = found ? (ble_now_ms() - d.seen_ms) / 1000 : 0;
+    if (found) {
+        if (d.label[0]) snprintf(ble_lock_label, sizeof(ble_lock_label), "%s", d.label);
+        ble_lock_alarm = d.alarm;
+    }
+    char sub[16];
+    snprintf(sub, sizeof(sub), "%02X:%02X:%02X", ble_addr[2], ble_addr[1], ble_addr[0]);
+    draw_locate(TR(S_BT_LOCK), found, age, found ? d.rssi : 0, found ? d.pkts : 0,
+                ble_lock_label[0] ? ble_lock_label : TR(S_UNKNOWN), alarm_color(ble_lock_alarm, ble_lock_label[0]), sub);
+}
+
 /* Tasten auf der Bluetooth-Seite. Rückgabe false: wie sonst behandeln (Seitenwechsel). */
+/* ---------- WLAN-Seite ----------
+ * Netze in der Nähe mit Signalbalken und Kanal, stärkstes oben; hoch/runter blättert. */
+static wifi_net_t wifi_list[32];
+static int wifi_n, wifi_first, wifi_mode = BLE_LIST; /* Liste, Auswahl, Peilen wie bei Bluetooth */
+static int64_t wifi_drawn;
+static int8_t wifi_row_bars[BLE_ROWS];
+static uint8_t wifi_bssid[6]; /* ausgewähltes Netz */
+static char wifi_lock_label[34];
+static int wifi_index(void) {
+    for (int i = 0; i < wifi_n; i++)
+        if (!memcmp(wifi_list[i].bssid, wifi_bssid, 6)) return i;
+    return -1;
+}
+
+static void wifi_row(uint16_t *row, int y, void *ctx) {
+    text_row_bg(row, y, ctx);
+    int i = wifi_index() - wifi_first;
+    if (wifi_mode == BLE_SELECT && i >= 0 && i < BLE_ROWS && y >= BLE_ROW_Y(i) - 2 && y < BLE_ROW_Y(i) + 27)
+        fill(row, RGB(40, 50, 110));
+    for (int r = 0; r < BLE_ROWS; r++) { /* Signalbalken wie in der Bluetooth-Liste */
+        int y0 = BLE_ROW_Y(r) + 23, n = wifi_row_bars[r];
+        if (n <= 0 || y > y0 || y < y0 - 21) continue;
+        uint16_t c = stages[NSTAGES - n].color;
+        for (int b = 0; b < NSTAGES; b++) {
+            int h = 4 + b * 5;
+            if (y <= y0 - h) continue;
+            for (int x = 6 + b * 11; x < 6 + b * 11 + 8; x++) row[x] = b < n ? c : C_GRID;
+        }
+    }
+    if (wifi_n > BLE_ROWS && y >= BLE_LIST_Y0 && y < BLE_LIST_Y1) { /* Rollbalken */
+        int h = BLE_LIST_Y1 - BLE_LIST_Y0;
+        int t0 = BLE_LIST_Y0 + wifi_first * h / wifi_n, t1 = BLE_LIST_Y0 + (wifi_first + BLE_ROWS) * h / wifi_n;
+        uint16_t c = y >= t0 && y < t1 ? C_TEXT : C_GRID;
+        for (int x = LCD_W - 5; x < LCD_W - 1; x++) row[x] = c;
+    }
+}
+
+static void draw_wifi(void) {
+    if (wifi_mode == BLE_SELECT) { /* Reihenfolge bleibt stehen, nur Werte frisch */
+        for (int i = 0; i < wifi_n; i++) {
+            wifi_net_t w;
+            if (wifi_get(wifi_list[i].bssid, &w)) wifi_list[i] = w;
+        }
+        int idx = wifi_index();
+        if (idx >= 0 && idx < wifi_first) wifi_first = idx;
+        if (idx >= wifi_first + BLE_ROWS) wifi_first = idx - BLE_ROWS + 1;
+    } else
+        wifi_n = wifi_snapshot(wifi_list, 32);
+    if (wifi_first > wifi_n - BLE_ROWS) wifi_first = wifi_n - BLE_ROWS;
+    if (wifi_first < 0) wifi_first = 0;
+    ntext = 0;
+    char s[40];
+    text(4, 2, 2, C_ACCENT, TR(S_WIFI));
+    snprintf(s, sizeof(s), "%d", wifi_n);
+    text_right(LCD_W - 4, 2, 2, C_TEXT, s);
+    if (!wifi_n) text_center(100, 2, C_DIM, TR(S_SCANNING));
+    memset(wifi_row_bars, 0, sizeof(wifi_row_bars));
+    for (int r = 0; r < BLE_ROWS && wifi_first + r < wifi_n; r++) {
+        const wifi_net_t *w = &wifi_list[wifi_first + r];
+        int y = BLE_ROW_Y(r);
+        wifi_row_bars[r] = (int8_t)(NSTAGES - (stage_of(w->rssi) - stages));
+        snprintf(s, sizeof(s), "%s%d", TR(S_CH_SHORT), w->channel);
+        text_right(LCD_W - 8, y, 2, C_DIM, s);
+        /* Name kürzen, bis er vor die Kanalnummer passt */
+        int room = LCD_W - 8 - lcd_text_width(s, 2) - 10 - 64;
+        char name[34];
+        snprintf(name, sizeof(name), "%s", w->ssid[0] ? w->ssid : TR(S_HIDDEN));
+        for (int l = strlen(name); l > 0 && lcd_text_width(name, 2) > room; l--) name[l - 1] = 0;
+        text(64, y, 2, w->ssid[0] ? C_TEXT : C_DIM, name);
+    }
+    if (wifi_n) text(4, FOOT_Y + 2, 2, C_DIM, TR(wifi_mode == BLE_SELECT ? S_BT_LOCATE : S_BT_SELECT));
+    lcd_render(wifi_row, NULL, texts, ntext);
+}
+
+static void draw_wifi_lock(void) {
+    wifi_net_t w;
+    bool found = wifi_get(wifi_bssid, &w);
+    uint32_t age = found ? (uint32_t)((esp_timer_get_time() - w.seen_us) / 1000000) : 0;
+    char sub[16];
+    snprintf(sub, sizeof(sub), "%s%d", TR(S_CH_SHORT), found ? w.channel : 0);
+    draw_locate(TR(S_WIFI_LOCK), found, age, found ? w.rssi_raw : 0, found ? w.hits : 0,
+                wifi_lock_label[0] ? wifi_lock_label : TR(S_HIDDEN), wifi_lock_label[0] ? C_TEXT : C_DIM, sub);
+}
+
+/* Tasten auf der WLAN-Seite: wie Bluetooth. Liste: hoch/runter blättert, Mitte wählt aus;
+ * Auswahl: hoch/runter, Mitte peilt; beim Peilen wird nur noch dessen Kanal gescannt. */
+static bool handle_wifi(uint8_t e) {
+    wifi_drawn = 0;
+    if (wifi_mode == BLE_LIST) {
+        if (e == EV_UP && wifi_first > 0) wifi_first--;
+        if (e == EV_DOWN && wifi_first + BLE_ROWS < wifi_n) wifi_first++;
+        if (e == EV_CENTER && wifi_n) {
+            wifi_mode = BLE_SELECT;
+            memcpy(wifi_bssid, wifi_list[wifi_first].bssid, 6); /* oberste sichtbare Zeile */
+        }
+        return e != EV_LEFT && e != EV_RIGHT; /* links/rechts: Seite wechseln */
+    }
+    if (wifi_mode == BLE_SELECT) {
+        int i = wifi_index();
+        if ((e == EV_UP || e == EV_DOWN) && wifi_n) {
+            i = i < 0 ? 0 : e == EV_UP ? (i > 0 ? i - 1 : 0) : (i < wifi_n - 1 ? i + 1 : i);
+            memcpy(wifi_bssid, wifi_list[i].bssid, 6);
+        } else if (e == EV_CENTER && i >= 0) {
+            wifi_mode = BLE_LOCK;
+            ble_lock_max = BLE_MIN_DBM;
+            ble_rate_reset = true;
+            snprintf(wifi_lock_label, sizeof(wifi_lock_label), "%s", wifi_list[i].ssid);
+            wifi_list_focus(wifi_list[i].channel);
+        } else if (e == EV_CENTER_LONG)
+            wifi_mode = BLE_LIST;
+        return true;
+    }
+    if (e == EV_CENTER || e == EV_CENTER_LONG) { /* Peilen beenden */
+        wifi_mode = BLE_LIST;
+        wifi_list_focus(0);
+    }
+    return true;
+}
+
 static bool handle_ble(uint8_t e) {
     ble_drawn = 0; /* sofort neu zeichnen */
     if (ble_mode == BLE_LIST) {
@@ -1476,6 +1614,7 @@ static int64_t home_drawn; /* 0 = Startseite neu zeichnen */
 static void handle(uint8_t e) {
     home_drawn = 0;
     if (view == VIEW_SPECTRUM && sel == PAGE_BLE && handle_ble(e)) return;
+    if (view == VIEW_SPECTRUM && sel == PAGE_WIFI && handle_wifi(e)) return;
     if (view == VIEW_SPECTRUM && sel == PAGE_TEST && handle_test(e)) return;
     if (view == VIEW_SPECTRUM && sel == PAGE_HOME) {
         if (home_diag) { /* Entwicklerseite: runter = Mitschnitt in µs, sonst zurück zur Info */
@@ -1607,6 +1746,33 @@ static void ui_task(void *arg) {
             ble_on = false;
             oxo_radio_after_bt();
             tuned_mhz = 0;
+        }
+        static bool wifi_on;
+        bool want_wifi = view == VIEW_SPECTRUM && sel == PAGE_WIFI;
+        if (wifi_on && !want_wifi) { /* zurück zum SDR wie nach Bluetooth */
+            wifi_list_end();
+            wifi_on = false;
+            oxo_radio_after_bt();
+            tuned_mhz = 0;
+        }
+        if (want_wifi) {
+            if (!wifi_on) {
+                oxo_radio_release(); /* Funkteil aus dem SDR-Zustand holen */
+                wifi_list_begin();
+                wifi_on = true;
+                wifi_drawn = 0;
+                wifi_first = 0;
+                wifi_mode = BLE_LIST;
+            }
+            wifi_list_poll();
+            if (esp_timer_get_time() - wifi_drawn > (wifi_mode == BLE_LOCK ? 150000 : 500000)) {
+                if (wifi_mode == BLE_LOCK) draw_wifi_lock();
+                else draw_wifi();
+                wifi_drawn = esp_timer_get_time();
+            }
+            xSemaphoreGive(oxo_radio_lock);
+            vTaskDelay(pdMS_TO_TICKS(50));
+            continue;
         }
         if (want_ble) {
             if (!ble_on) {

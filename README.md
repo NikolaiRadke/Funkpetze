@@ -21,6 +21,7 @@ interface on top, so everything runs on the Oxocard itself, without a PC.
 | **Locate** | Pick a peak and follow its level, like a metal detector |
 | **Bluetooth** | List of BLE devices, with an alarm for trackers that are separated from their owner (AirTag & co.) |
 | **Bluetooth locate** | Distance level and "warmer/colder" for one device |
+| **Wi-Fi** | Networks nearby with channel and signal; locate one network the same way |
 | **Device test** | Switch a device on, off and on again: Funkpetze tells you whether it transmits |
 
 The interface is available in English and German.
@@ -122,6 +123,20 @@ Below it, **warmer/colder** compares the last few seconds with the ones before. 
 searching. Bluetooth levels jump by 5–10 dB just by turning the device or your body. To find the direction,
 hold the Funkpetze against your chest and turn slowly: your body shields about 10 dB, so the signal is weakest
 when the transmitter is behind you.
+
+### Wi-Fi
+
+| | |
+|---|---|
+| ![Wi-Fi list](docs/funkpetze/12_wifi_list.png) | ![Wi-Fi locate](docs/funkpetze/13_wifi_locate.png) |
+| Networks sorted by signal strength, with channel (`Ch6`). Up/down scrolls. | Center: select (up/down), center again: locate. |
+
+The list comes from a passive scan: Funkpetze listens for the beacons every router sends about ten times a
+second, 120 ms per channel, and transmits nothing itself. A full sweep over channels 1–13 takes about
+1.6 seconds; networks not heard for 15 seconds disappear. While locating, only the channel of the selected
+network is scanned, which gives about six readings per second. Unlike locating a peak in the spectrum, this
+follows exactly one router, no matter who else uses the channel. The distance levels are the Bluetooth ones;
+routers usually transmit stronger, so they tend to read too close. Warmer/colder is not affected.
 
 ### Device test: "Does this device transmit?"
 
