@@ -24,7 +24,7 @@ interface on top, so everything runs on the Oxocard itself, without a PC.
 | **Wi-Fi** | Networks nearby with channel and signal; locate one network the same way |
 | **Device test** | Switch a device on, off and on again: Funkpetze tells you whether it transmits |
 
-The interface is available in English and German.
+The interface is available in English, German, French, Italian and Spanish.
 
 ## Hardware
 
