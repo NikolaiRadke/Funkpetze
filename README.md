@@ -225,6 +225,14 @@ Add a column to every line in `main/oxocard/oxo_text.h`, extend the table in `ox
 language to `LANGS`. One line holds 17 characters in normal text and 8 in large text. The font contains ASCII,
 äöüÄÖÜß and °; other characters (é, ñ …) must first be added with `main/oxocard/mkfont.py` and `mkfont2.py`.
 
+
+## 💙 Support Funkpetze
+
+Funkpetze is free and open source. If you like it, a coffee keeps it going:
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/nikolairadke)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-DB61A2?logo=github&logoColor=white)](https://github.com/sponsors/NikolaiRadke)
+
 ## Credits and license
 
 - **Funkpetze:** Nikolai Radke
