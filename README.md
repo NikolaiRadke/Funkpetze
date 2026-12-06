@@ -83,7 +83,11 @@ The bottom line names the strongest peak and how far it rises above the noise fl
 | | |
 |---|---|
 | ![Pick peak](docs/funkpetze/05_pick_peak.png) | ![Locate](docs/funkpetze/06_locate.png) |
-| Center: a marker jumps to the strongest peak; left/right moves it from peak to peak, up/down from channel to channel (DECT 0–9, Wi-Fi 1–13), with or without a peak. At 2.4 GHz the strongest Wi-Fi network on that channel is named. | Center again: only this frequency is shown, as a large level bar with a maximum mark. |
+| Center: a marker jumps to the strongest peak; left/right moves it from peak to peak. | Center again: only this frequency is shown, as a large level bar with a maximum mark. |
+
+Up/down moves the marker from channel to channel (DECT 0–9, Wi-Fi 1–13), with or without a peak. At 2.4 GHz
+the strongest Wi-Fi network on that channel is named; for this, Funkpetze scans for Wi-Fi networks for about
+two seconds each time the marker appears.
 
 Walk around slowly: the bar grows as you approach the transmitter. Center returns to the spectrum.
 
