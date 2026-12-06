@@ -16,11 +16,13 @@
 
 static wifi_net_t nets[MAX_NETS];
 static int nnets;
-static volatile bool scan_done;
+static volatile bool scan_done, scan_ok;
+static int64_t last_full_us;
 static bool active, registered;
 static uint8_t focus; /* 0 = alle Kanäle */
 
 static void on_scan_done(void *arg, esp_event_base_t base, int32_t id, void *data) {
+    scan_ok = data && ((wifi_event_sta_scan_done_t *)data)->status == 0;
     scan_done = true;
 }
 
@@ -30,7 +32,7 @@ static void start_scan(void) {
     c.scan_type = WIFI_SCAN_TYPE_PASSIVE;
     c.scan_time.passive = 120;
     c.channel = focus;
-    scan_done = false;
+    scan_done = scan_ok = false;
     if (esp_wifi_scan_start(&c, false) != ESP_OK) scan_done = true; /* beim nächsten Poll erneut */
 }
 
@@ -42,8 +44,7 @@ void wifi_list_begin(void) {
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_mode(WIFI_MODE_STA);      /* Scannen geht nur als Station; verbunden wird nie */
     esp_wifi_set_country_code("DE", false); /* Kanäle 1-13 */
-    nnets = 0;
-    focus = 0;
+    focus = 0; /* die Liste bleibt: das Spektrum beschriftet damit seine Kanäle */
     active = true;
     start_scan();
 }
@@ -93,6 +94,7 @@ void wifi_list_poll(void) {
     int64_t now = esp_timer_get_time();
     if (rec && esp_wifi_scan_get_ap_records(&n, rec) == ESP_OK)
         for (int i = 0; i < n; i++) merge(&rec[i], now);
+    if (scan_ok && !focus) last_full_us = now;
     esp_wifi_clear_ap_list(); /* Rest der Treiberliste freigeben (mehr als MAX_NETS oder Fehler) */
     free(rec);
     for (int i = 0; i < nnets && !focus;) /* lange nicht gehört: raus (nicht beim Peilen) */
@@ -126,4 +128,17 @@ void wifi_list_focus(uint8_t channel) {
     focus = channel;
     esp_wifi_scan_stop(); /* laufenden Durchlauf abbrechen, der nächste nimmt den neuen Kanal */
     scan_done = true;
+}
+
+int64_t wifi_last_full_us(void) { return last_full_us; }
+
+int wifi_channel_info(int channel, int64_t max_age_us, wifi_net_t *best) {
+    int64_t now = esp_timer_get_time();
+    int count = 0;
+    for (int i = 0; i < nnets; i++) {
+        if (nets[i].channel != channel || now - nets[i].seen_us > max_age_us) continue;
+        if (!count || nets[i].rssi > best->rssi) *best = nets[i];
+        count++;
+    }
+    return count;
 }

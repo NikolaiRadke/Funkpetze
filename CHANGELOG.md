@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 2.4 GHz pick mode names the strongest Wi-Fi network on the marked channel (one 2-second scan when the names are older than 5 minutes).
 - New Wi-Fi page: nearby networks with channel and signal (passive scan, Funkpetze transmits nothing); one network can be located like a Bluetooth device.
 - Pick mode: up/down jumps from channel to channel (DECT 0–9, Wi-Fi 1–13), so any channel can be located, not only peaks.
 - Axis ticks under the spectrum are grey; the white ones looked like signals.

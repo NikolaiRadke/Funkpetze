@@ -21,3 +21,8 @@ bool wifi_get(const uint8_t bssid[6], wifi_net_t *out);
 /* Peilen: nur noch diesen Kanal scannen (0 = alle). Ein Kanal allein liefert etwa sechs
  * Messwerte pro Sekunde statt einem alle 1,6 s. */
 void wifi_list_focus(uint8_t channel);
+
+/* Spektrum: Zeitpunkt des letzten vollständigen Durchlaufs über alle Kanäle (0 = nie) und
+ * das stärkste Netz auf einem Kanal, gehört innerhalb max_age_us. Rückgabe: Anzahl Netze. */
+int64_t wifi_last_full_us(void);
+int wifi_channel_info(int channel, int64_t max_age_us, wifi_net_t *best);

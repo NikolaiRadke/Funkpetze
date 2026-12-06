@@ -45,6 +45,7 @@ extern uint8_t oxo_lang;
     X(S_WIFI,        "WLAN",                  "Wi-Fi")                \
     X(S_HIDDEN,      "(verborgen)",           "(hidden)")             \
     X(S_WIFI_LOCK,   "Peilen WLAN",           "Locate Wi-Fi")         \
+    X(S_WIFI_SCAN,   "suche Netze ...",       "scanning Wi-Fi ...")   \
     X(S_BT_LOCK,     "Peilen BT",             "Locate BT")            \
     X(S_UNKNOWN,     "unbekannt",             "unknown")              \
     X(S_NO_SIGNAL,   "kein Signal",           "no signal")            \

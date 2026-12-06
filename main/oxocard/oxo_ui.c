@@ -48,6 +48,8 @@
  * 1.0: auch Sprachen (Deutsch, Englisch): Texte in oxo_text.h, Wahl mit hoch/runter auf der
  *      Startseite, im Flash gespeichert.
  * 1.0: Startbild mit Maskottchen (splash.svg -> mksplash.py -> splash.h), 2,5 s.
+ * nach 1.1: 2,4 GHz, Auswahlmodus: Name des stärksten WLANs auf dem Kanal an der Markierung
+ *      (bei Bedarf einmal ~2 s WLAN-Scan beim Betreten des Auswahlmodus).
  * nach 1.1: WLAN-Seite nach Bluetooth: Netze in der Nähe mit Kanal und Signalbalken (passiver
  *      Scan, die Petze sendet nichts); ein Netz lässt sich wie ein Bluetooth-Gerät peilen.
  * nach 1.1: Auswahlmodus: hoch/runter springt von Kanal zu Kanal (DECT 0-9, WLAN 1-13), auch
@@ -640,6 +642,29 @@ static void chan_step(int dir) { /* dir +1 = nächster Kanal zu höheren Frequen
     mark_x = (int)((int64_t)(best_khz - v->lo_khz) * LCD_W / (v->hi_khz - v->lo_khz));
 }
 
+/* 2,4 GHz, Auswahlmodus: Name des stärksten WLANs auf dem Kanal an der Markierung. Die
+ * Namen kommen aus dem WLAN-Scan; sind sie älter als 5 min, scannt die Petze beim Betreten
+ * des Auswahlmodus einmal alle Kanäle (~2 s, das Spektrum steht so lange). */
+#define WIFI_NAMES_MAX_AGE 300000000LL
+static bool wifi_names_pending, wifi_names_scanning;
+static void wifi_names_label(char *out, size_t n) {
+    out[0] = 0;
+    const view_t *v = &bands[sel];
+    if (!is_wifi_view(v)) return;
+    int f = mark_chan >= 0 ? mark_chan_khz : col_khz(v, mark_x);
+    int ch = (f - 2412000 + 2500) / 5000 + 1; /* nächstgelegener Kanal */
+    if (ch < 1) ch = 1;
+    if (ch > 13) ch = 13;
+    wifi_net_t best;
+    int cnt = wifi_channel_info(ch, WIFI_NAMES_MAX_AGE, &best);
+    if (!cnt) return;
+    char name[34];
+    snprintf(name, sizeof(name), "%s", best.ssid[0] ? best.ssid : TR(S_HIDDEN));
+    if (cnt > 1) snprintf(out, n, "%.20s +%d", name, cnt - 1);
+    else snprintf(out, n, "%.24s", name);
+    for (int l = strlen(out); l > 0 && lcd_text_width(out, 2) > LCD_W - 8; l--) out[l - 1] = 0;
+}
+
 static int next_peak(int from, int dir) {
     int cw = col_width_khz(&bands[sel]), n1 = 1000 / cw, n2 = 2000 / cw;
     if (n1 < 2) n1 = 2;
@@ -698,6 +723,12 @@ static void draw_spectrum(void) {
         text(4, FOOT_Y + 2, 2, C_MARK, s);
         snprintf(s, sizeof(s), "%+d", (level_col(mark_x) - floor_code) / 2);
         text_right(LCD_W - 4, FOOT_Y + 2, 2, C_MARK, s);
+        if (wifi_names_scanning)
+            text_center(SPEC_Y + 4, 2, C_TEXT, TR(S_WIFI_SCAN));
+        else {
+            wifi_names_label(s, sizeof(s));
+            if (s[0]) text_center(SPEC_Y + 4, 2, C_MARK, s);
+        }
     } else {
         /* Fußzeile lesbar halten: höchstens alle 0,5 s neu, dazwischen die stärkste Spitze
          * merken; „ruhig“ erst, wenn 2 s lang nichts über der Schwelle lag. */
@@ -1690,6 +1721,9 @@ static void handle(uint8_t e) {
             mode = MODE_SELECT;
             mark_x = peak_col(); /* stärkste Spitze als Startpunkt */
             mark_chan = -1;
+            int64_t last = wifi_last_full_us();
+            if (is_wifi_view(&bands[sel]) && (!last || esp_timer_get_time() - last > WIFI_NAMES_MAX_AGE))
+                wifi_names_pending = true;
         } else
             view = VIEW_SPECTRUM;
         break;
@@ -1815,6 +1849,23 @@ static void ui_task(void *arg) {
         if (view == VIEW_SPECTRUM && mode == MODE_LOCK) {
             tune_mhz(lock_tune);
             if (measure(&lock_band, 16)) draw_lock();
+        } else if (view == VIEW_SPECTRUM && mode == MODE_SELECT && wifi_names_pending) {
+            /* Einmal alle Kanäle nach WLANs absuchen, dann zurück zum SDR wie nach der WLAN-Seite */
+            wifi_names_pending = false;
+            wifi_names_scanning = true;
+            draw_spectrum();
+            lcd_wait();
+            oxo_radio_release();
+            wifi_list_begin();
+            int64_t t0 = esp_timer_get_time();
+            while (wifi_last_full_us() < t0 && esp_timer_get_time() - t0 < 4000000) {
+                vTaskDelay(pdMS_TO_TICKS(50));
+                wifi_list_poll();
+            }
+            wifi_list_end();
+            oxo_radio_after_bt();
+            tuned_mhz = 0;
+            wifi_names_scanning = false;
         } else if (view == VIEW_SPECTRUM) {
             memset(&prof_cur, 0, sizeof(prof_cur));
             int64_t pt = prof_t0();
