@@ -9,7 +9,7 @@ class ESP32Commands(unittest.TestCase):
     @unittest.skipUnless(shutil.which('cc'), 'Host C compiler unavailable')
     def test_protocol(self):
         source=(Path(__file__).resolve().parents[1]/'main/targets/esp32/receiver.c').read_text()
-        prepare=source[source.index('static bool rx_ready;'):source.index('/* Clock selectors')]
+        prepare=source[source.index('static unsigned calibrated_mhz;'):source.index('/* Clock selectors')]
         handler=prepare+source[source.index('extern void set_chanfreq('):source.index('void app_main(')]
         stub=r'''
 #include <assert.h>

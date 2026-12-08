@@ -10,12 +10,13 @@ class ESP32CaptureRecovery(unittest.TestCase):
     @unittest.skipUnless(shutil.which('cc'), 'Host C compiler unavailable')
     def test_capture_and_spectrum_recover_before_start(self):
         source = (Path(__file__).resolve().parents[1] / 'main/targets/esp32/receiver.c').read_text()
-        code = source[source.index('static bool acquire_iq('):source.index('#include "ring_probe.h"')]
+        code = source[source.index('#define QUICK_STEP'):source.index('#include "ring_probe.h"')]
         stub = r'''
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
 #define BIT(n) (1u << (n))
+#define CAP_MARK(i) do {} while (0) /* Zeitmessung der Oxocard-Entwicklerseite */
 #define CAPACITY 512
 #define MAX_SAMPLES CAPACITY
 #define SENTINEL 0xdeadbeefu
@@ -28,7 +29,8 @@ class ESP32CaptureRecovery(unittest.TestCase):
 #define DPORT_MAC_DUMP_MODE_M 3
 #define DPORT_MAC_DUMP_MODE_S 0
 static uint32_t samples[CAPACITY], regs[5];
-static bool stale, timeout;
+static bool stale, timeout, overrun;
+static unsigned hole_at, hole_len; /* Lücke im Mitschnitt simulieren */
 static unsigned preparations, starts;
 static bool rx_recalibration_stale(void) { return stale; }
 static void prepare_rx(void) { assert(stale); stale=false; preparations++; }
@@ -47,7 +49,8 @@ static void write_reg(unsigned reg, uint32_t value) {
         starts++;
         if(timeout) return;
         unsigned n=value & 0xffff;
-        for(unsigned i=0;i<n;i++) samples[i]=i;
+        for(unsigned i=0;i<n;i++) if(i<hole_at || i>=hole_at+hole_len) samples[i]=i;
+        if(overrun) samples[n]=n;
         regs[DUMP_CTRL]|=BIT(18);
         regs[DUMP_STATUS]=n;
     }
@@ -78,6 +81,26 @@ int main(void) {
  regs[ADC_CTRL]=BIT(8) | BIT(14);
  assert(!acquire_iq(256,0,1,&elapsed));
  assert(regs[ADC_CTRL]==(BIT(8) | BIT(14) | BIT(20)));
+ /* Prüfwerte, voll (PC) und als Stichprobe (Oxocard): Eine Lücke ab 64 Wörtern und ein
+  * Überschreiben hinter n müssen in beiden Fällen auffallen. */
+ timeout=false;
+ const unsigned n=300;
+ for(int q=0;q<2;q++){
+  quick_check=q;
+  hole_len=0; overrun=false;
+  assert(acquire_iq(n,0,1,&elapsed));
+  hole_len=64;
+  for(hole_at=0;hole_at+hole_len<=n;hole_at++) assert(!acquire_iq(n,0,1,&elapsed));
+  hole_len=1; hole_at=n-1; /* letztes Wort fehlt */
+  assert(!acquire_iq(n,0,1,&elapsed));
+  hole_len=0; overrun=true;
+  assert(!acquire_iq(n,0,1,&elapsed));
+  overrun=false;
+  /* Ein einzelnes fehlendes Wort zwischen den Stichproben sieht nur die volle Prüfung */
+  hole_len=1; hole_at=65;
+  assert(acquire_iq(n,0,1,&elapsed)==(bool)q);
+  hole_len=0;
+ }
 }
 '''
         with tempfile.TemporaryDirectory() as tmp:

@@ -86,6 +86,7 @@ unsigned rtc_clk_xtal_freq_get(void){return 40;}
                 setup = f'#define CONFIG_IDF_TARGET_{target.upper()} 1\n'
                 setup += '#include "rx_lo.h"\n' if lo else ''
                 if target=='esp32s2':setup += 'static bool s2_pll_calibrate(void){return true;}\n'
+                if target=='esp32':setup += 'static unsigned calibrated_mhz;\n'  # steht vor tune_rx
                 self.compile_run(stub+setup+helper+r'''
 int main(void){
  assert(!rx_frequency_valid(99) && !rx_frequency_valid(6001));
