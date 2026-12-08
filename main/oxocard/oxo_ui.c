@@ -77,7 +77,7 @@
  * 1.3: Bluetooth: Gerätekategorie (Tracker, Sensor, Beacon) klein rechts in der Liste und
  *      in der Peilzeile; unbekannte nur beim Peilen. Nichts wird ausgeblendet (oxo_ble_cat.c).
  *      Gerätetest: Hinweis "Stecker ziehen" entfernt, Ausschalten genügt.
- * 1.3: Bluetooth- und WLAN-Liste: angewählter Name läuft durch, wenn er nicht passt.
+ * 1.3: Bluetooth- und WLAN-Liste und ihre Peilung: angewählter Name läuft durch, wenn er nicht passt.
  * 1.3: Spektrum-Peilung auf 2,4 GHz nennt das stärkste Netz auf dem Kanal und seinen Hersteller.
  * 1.3: Gerätetest prüft zusätzlich 2484-2500 MHz über dem WLAN-Band (ein Abschnitt, ohne LTE).
  * 1.3: Seite LTE B7 wird "2,5 GHz/B7" (2484-2570 MHz, Linie bei 2500): keine Lücke über dem
@@ -1333,8 +1333,12 @@ static void draw_ble(void) {
  * ist die Veränderung. Trend = schneller minus langsamer Mittelwert über die Meldungen. */
 #define BLE_MIN_DBM (-100)
 #define BLE_SPAN_DB 70
-#define BLE_BAR_Y 126
-#define BLE_BAR_H 34
+/* Peilbild (Bluetooth, WLAN): Name 30, Angaben 56, Stufe 82-130, Balken 132-158 mit dBm rechts,
+ * Trend 162, Hinweis 188, alles groß wie in der Spektrum-Peilung */
+#define BLE_BAR_Y 132
+#define BLE_BAR_H 26
+#define BLE_BAR_X1 (LCD_W - 66) /* rechts daneben die dBm-Zahl */
+#define BLE_TREND_Y 162
 static float ble_fast, ble_slow; /* gleitende Mittel, dBm */
 static uint32_t ble_pkts;        /* zuletzt verarbeitete Meldung */
 static bool ble_rate_reset;      /* beim Start des Peilens: Mittelwerte neu */
@@ -1345,7 +1349,7 @@ static int rssi_x(int dbm) {
     int v = dbm - BLE_MIN_DBM;
     if (v < 0) v = 0;
     if (v > BLE_SPAN_DB) v = BLE_SPAN_DB;
-    return 6 + v * (LCD_W - 12) / BLE_SPAN_DB;
+    return 6 + v * (BLE_BAR_X1 - 6) / BLE_SPAN_DB;
 }
 
 static void ble_lock_row(uint16_t *row, int y, void *ctx) {
@@ -1355,13 +1359,13 @@ static void ble_lock_row(uint16_t *row, int y, void *ctx) {
         uint16_t c = ble_fresh ? stage_of(show)->color : C_GRID;
         for (int x = 6; x < rssi_x(show); x++) row[x] = c;
         int mx = rssi_x(ble_lock_max); /* Höchstwert-Strich */
-        if (ble_lock_max > BLE_MIN_DBM && mx < LCD_W - 6) row[mx] = row[mx + 1] = C_TEXT;
+        if (ble_lock_max > BLE_MIN_DBM && mx < BLE_BAR_X1) row[mx] = row[mx + 1] = C_TEXT;
         for (int i = 0; i < NSTAGES - 1; i++) /* Stufengrenzen */
             if (y >= BLE_BAR_Y + BLE_BAR_H - 6) row[rssi_x(stages[i].min_dbm)] = C_DIM;
     }
     /* Trendpfeil links neben dem Wort: Dreieck nach oben (wärmer) oder unten (kälter) */
-    if (ble_fresh && ble_trend && y >= 172 && y < 196) {
-        int r = y - 172, half = ble_trend > 0 ? r / 2 : (23 - r) / 2;
+    if (ble_fresh && ble_trend && y >= BLE_TREND_Y && y < BLE_TREND_Y + 24) {
+        int r = y - BLE_TREND_Y, half = ble_trend > 0 ? r / 2 : (23 - r) / 2;
         uint16_t c = ble_trend > 0 ? RGB(255, 90, 40) : RGB(90, 160, 255);
         for (int x = 40 - half; x <= 40 + half; x++) row[x] = c;
     }
@@ -1372,6 +1376,8 @@ static void ble_lock_row(uint16_t *row, int y, void *ctx) {
 static void draw_locate(const char *title, bool found, uint32_t age, int rssi, uint32_t pkts, const char *label,
                         uint16_t label_color, const char *sub, const char *note) {
     ble_fresh = found && age < 5;
+    static int64_t name_t0; /* Laufschrift des Namens: beginnt mit jeder neuen Peilung */
+    if (ble_rate_reset) name_t0 = esp_timer_get_time();
     if (found) {
         if (ble_rate_reset) {
             ble_rate_reset = false;
@@ -1391,24 +1397,31 @@ static void draw_locate(const char *title, bool found, uint32_t age, int rssi, u
     ntext = 0;
     char s[40];
     text(4, 2, 2, C_ACCENT, title);
-    char name[40]; /* lange WLAN-Namen kürzen, damit sie in die Zeile passen */
-    snprintf(name, sizeof(name), "%s", label);
-    for (int l = strlen(name); l > 0 && lcd_text_width(name, 2) > LCD_W - 8; l--) name[l - 1] = 0;
-    text_center(32, 2, label_color, name);
+    /* Name, Angaben (Kategorie/Adresse bzw. Kanal/Hersteller) und Hinweis groß und hell wie in der
+     * Spektrum-Peilung; was nicht in die Zeile passt, läuft durch */
+    int fit = (LCD_W - 8) / lcd_text_width("M", 2);
+    char line[40];
+    if (marquee(line, sizeof(line), label, fit, name_t0)) text(4, 30, 2, label_color, line);
+    else text_center(30, 2, label_color, line);
+    if (marquee(line, sizeof(line), sub, fit, name_t0)) text(4, 56, 2, C_TEXT, line);
+    else text_center(56, 2, C_TEXT, line);
     if (found) {
-        snprintf(s, sizeof(s), "%s  %d dBm", sub, show);
-        text_center(58, 1, C_TEXT, s);
         const stage_t *st = stage_of(show);
-        text_center(72, 3, ble_fresh ? st->color : C_DIM, TR(st->name));
+        text_center(82, 3, ble_fresh ? st->color : C_DIM, TR(st->name));
+        snprintf(s, sizeof(s), "%d", show); /* dBm rechts neben dem Balken */
+        text_right(LCD_W - 4, BLE_BAR_Y + 1, 2, ble_fresh ? C_TEXT : C_DIM, s);
         if (!ble_fresh)
-            text_center(172, 2, C_DIM, TR(S_NO_SIGNAL));
+            text_center(BLE_TREND_Y, 2, C_DIM, TR(S_NO_SIGNAL));
         else if (ble_trend)
-            text(62, 172, 2, ble_trend > 0 ? RGB(255, 90, 40) : RGB(90, 160, 255), ble_trend > 0 ? TR(S_WARMER) : TR(S_COLDER));
+            text(62, BLE_TREND_Y, 2, ble_trend > 0 ? RGB(255, 90, 40) : RGB(90, 160, 255), ble_trend > 0 ? TR(S_WARMER) : TR(S_COLDER));
         else
-            text_center(172, 2, C_TEXT, TR(S_STEADY));
+            text_center(BLE_TREND_Y, 2, C_TEXT, TR(S_STEADY));
+        if (note) { /* z. B. "empfangen seit 14 min" */
+            if (marquee(line, sizeof(line), note, fit, name_t0)) text(4, 188, 2, C_TEXT, line);
+            else text_center(188, 2, C_TEXT, line);
+        }
     } else
-        text_center(72, 3, C_DIM, TR(S_GONE));
-    if (found && note) text_center(198, 1, C_DIM, note); /* unter dem Trend, über der Fußzeile */
+        text_center(82, 3, C_DIM, TR(S_GONE));
     text(4, FOOT_Y + 2, 2, C_DIM, TR(S_BACK));
     if (found && age >= 3) { /* Gerät schweigt: wie lange schon */
         snprintf(s, sizeof(s), "%u s", (unsigned)age);
@@ -1428,7 +1441,7 @@ static void draw_ble_lock(void) {
     }
     const char *cn = cat_name(ble_lock_cat);
     char sub[32];
-    snprintf(sub, sizeof(sub), "%s  %02X:%02X:%02X", cn ? cn : TR(S_UNKNOWN), ble_addr[2], ble_addr[1], ble_addr[0]);
+    snprintf(sub, sizeof(sub), "%s %02X:%02X:%02X", cn ? cn : TR(S_UNKNOWN), ble_addr[2], ble_addr[1], ble_addr[0]);
     char since[12], note[48];
     bool has = found && tracker_since(&d, since, sizeof(since));
     if (has) snprintf(note, sizeof(note), TR(S_BT_SINCE), since);
@@ -1521,11 +1534,10 @@ static void draw_wifi_lock(void) {
     wifi_net_t w;
     bool found = wifi_get(wifi_bssid, &w);
     uint32_t age = found ? (uint32_t)((esp_timer_get_time() - w.seen_us) / 1000000) : 0;
-    /* Kanal und Hersteller aus der Adresse (keiner bei Zufallsadresse); draw_locate hängt die
-     * dBm an. Hersteller auf 14 Zeichen gekürzt, damit "K13  ...  -100 dBm" in 240 px passt. */
+    /* Kanal und Hersteller aus der Adresse (keiner bei Zufallsadresse); zu lang: Laufschrift */
     char sub[40];
     const char *mk = oui_vendor(wifi_bssid);
-    snprintf(sub, sizeof(sub), "%s%d%s%.14s", TR(S_CH_SHORT), found ? w.channel : 0, mk ? "  " : "", mk ? mk : "");
+    snprintf(sub, sizeof(sub), "%s%d%s%s", TR(S_CH_SHORT), found ? w.channel : 0, mk ? " " : "", mk ? mk : "");
     draw_locate(TR(S_WIFI_LOCK), found, age, found ? w.rssi_raw : 0, found ? w.hits : 0,
                 wifi_lock_label[0] ? wifi_lock_label : TR(S_HIDDEN), wifi_lock_label[0] ? C_TEXT : C_DIM, sub, NULL);
 }
