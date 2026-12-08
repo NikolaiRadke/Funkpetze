@@ -7,6 +7,7 @@
 - Bluetooth device types: the list and the locate view show whether a device is a tracker (AirTag, Find My accessory, SmartTag, Google Find Hub, Tile, Chipolo), a sensor (BTHome v2) or a beacon (iBeacon, Eddystone); everything else is "unknown" when locating. Nothing is hidden, sorting and alarm colors are unchanged.
 - Trackers show how long they have been heard without a break (list and locate view).
 - Device test also checks 2484–2500 MHz above the Wi-Fi band (for example nRF24 radio modules); LTE stays out.
+- Bluetooth list names the company for about 4000 manufacturer IDs (Bluetooth SIG list) instead of "Company 0A12".
 - Device test: the hint "pull the plug" is gone; switching off is enough (for standby see the README tip).
 
 ## 1.2 (06.12.2026)

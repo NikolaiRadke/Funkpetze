@@ -70,3 +70,17 @@ uint8_t ble_category(const uint8_t *data, uint8_t len) {
     }
     return best;
 }
+
+#include <stddef.h>
+#include "ble_company.h"
+
+const char *ble_company_name(uint16_t id) {
+    int lo = 0, hi = BLE_CO_COUNT - 1;
+    while (lo <= hi) {
+        int m = (lo + hi) / 2;
+        if (ble_co_id[m] == id) return ble_co_names + ble_co_off[m];
+        if (ble_co_id[m] < id) lo = m + 1;
+        else hi = m - 1;
+    }
+    return NULL;
+}

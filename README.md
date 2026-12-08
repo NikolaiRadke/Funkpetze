@@ -132,6 +132,10 @@ nothing is guessed, and no device is hidden because of its type.
 All other devices get no label in the list and show "unknown" when locating. iPhones, Macs and AirPods are not
 trackers. Xiaomi devices (MiBeacon) stay "unknown" because their format does not say whether a device is a sensor.
 
+**Names:** a device's own name comes first. Otherwise the list shows the company from the manufacturer data
+(Bluetooth SIG company list, about 4000 entries). That is the company that registered the data format, often
+the chip maker rather than the device maker: "Nordic" means a device with a Nordic chip.
+
 **Bluetooth locate** shows a distance level instead of a raw number:
 
 | Level | Signal | Rough meaning |
@@ -280,8 +284,8 @@ Funkpetze is free and open source. If you like it, a coffee keeps it going:
 - **Display fonts:** bitmaps generated from DejaVu Sans Mono (DejaVu fonts license)
 - **Bluetooth device types:** tracker types from [AirGuard](https://github.com/seemoo-lab/AirGuard) (Apache-2.0),
   BTHome format from [bthome-ble](https://github.com/Bluetooth-Devices/bthome-ble) (MIT), MiBeacon format from
-  [xiaomi-ble](https://github.com/Bluetooth-Devices/xiaomi-ble) (Apache-2.0); 16-bit UUIDs from the Bluetooth SIG
-  assigned numbers. Only the formats were used, no code; the test packets for BTHome and MiBeacon come from
+  [xiaomi-ble](https://github.com/Bluetooth-Devices/xiaomi-ble) (Apache-2.0); 16-bit UUIDs and company names from the
+  Bluetooth SIG assigned numbers. Only the formats were used, no code; the test packets for BTHome and MiBeacon come from
   the tests of bthome-ble and xiaomi-ble.
 - **Start image:** phone icon from Material Icons "call" (Apache-2.0)
 

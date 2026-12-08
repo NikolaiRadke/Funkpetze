@@ -67,15 +67,12 @@ static uint8_t classify(const struct ble_hs_adv_fields *f, char *label, size_t n
             return 0;
         }
         if (c == 0x004C) snprintf(label, n, "Apple");
+        else if (c == 0x0157)
+            snprintf(label, n, "Huami"); /* Amazfit/Mi Band; die Liste nennt "Anhui Huami" */
+        else if (ble_company_name(c))
+            snprintf(label, n, "%s", ble_company_name(c)); /* Firmenliste der Bluetooth SIG */
         else
-            switch (c) {
-            case 0x0075: snprintf(label, n, "Samsung"); break;
-            case 0x0006: snprintf(label, n, "Microsoft"); break;
-            case 0x00E0: snprintf(label, n, "Google"); break;
-            case 0x0157: snprintf(label, n, "Huami"); break;
-            case 0x038F: snprintf(label, n, "Xiaomi"); break;
-            default: snprintf(label, n, TR(S_BLE_COMPANY), c); break;
-            }
+            snprintf(label, n, TR(S_BLE_COMPANY), c);
     }
     if (f->name && f->name_len) { /* Name hat Vorrang vor Herstellerangabe */
         size_t k = f->name_len < n - 1 ? f->name_len : n - 1;

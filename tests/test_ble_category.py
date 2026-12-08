@@ -96,6 +96,41 @@ int main(void) {
             run = subprocess.run([str(exe)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
+    @unittest.skipUnless(shutil.which('cc'), 'Host C compiler unavailable')
+    def test_company_names(self):
+        """Firmenkennungen: bekannte Namen, Ränder der Tabelle, unbekannte Kennung."""
+        harness = r'''
+#include <stdio.h>
+#include <string.h>
+#include "oxo_ble_cat.h"
+#include "ble_company.h"
+static int chk(unsigned id, const char *want) {
+    const char *got = ble_company_name(id);
+    if (want ? (!got || strcmp(got, want)) : got != NULL) { printf("%04X: %s statt %s\n", id, got ? got : "NULL", want ? want : "NULL"); return 1; }
+    return 0;
+}
+int main(void) {
+    int bad = chk(0x004C, "Apple") + chk(0x0075, "Samsung") + chk(0x0006, "Microsoft") + chk(0x00E0, "Google")
+            + chk(0x038F, "Xiaomi") + chk(0x02E5, "Espressif Systems") + chk(0x0059, "Nordic") + chk(0x0000, "Ericsson")
+            + chk(0xFFFF, NULL);
+    for (int i = 0; i < BLE_CO_COUNT; i++) { /* sortiert, jeder Eintrag auffindbar, Namen passen ins Label */
+        if (i && ble_co_id[i] <= ble_co_id[i - 1]) { printf("unsortiert bei %d\n", i); bad++; }
+        const char *n = ble_company_name(ble_co_id[i]);
+        if (!n || !n[0] || strlen(n) > 17) { printf("%04X: Name falsch\n", ble_co_id[i]); bad++; }
+        for (const char *p = n; p && *p; p++) if (*p < 32 || *p > 126) { printf("%04X: kein ASCII\n", ble_co_id[i]); bad++; break; }
+    }
+    return bad;
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'h.c'
+            exe = Path(tmp) / 'h'
+            src.write_text(harness)
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Werror', '-fsanitize=address,undefined',
+                            '-I', str(SRC.parent), str(src), str(SRC), '-o', str(exe)], check=True)
+            run = subprocess.run([str(exe)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()
