@@ -38,7 +38,7 @@ bool lcd_init(void) { return true; }
 void lcd_rf_lock(void) {}
 void lcd_rf_unlock(void) {}
 /* Bluetooth-Daten setzt das Szenario */
-ble_dev_t sim_ble[40]; int sim_ble_n; uint32_t sim_now_ms = 100000;
+ble_dev_t sim_ble[40]; int sim_ble_n; uint32_t sim_now_ms = 3600000; /* eine Stunde nach dem Start */
 int ble_snapshot(ble_dev_t *out, int max) { int n = sim_ble_n < max ? sim_ble_n : max; memcpy(out, sim_ble, n * sizeof(*out)); return n; }
 bool ble_get(const uint8_t addr[6], ble_dev_t *out) { for (int i = 0; i < sim_ble_n; i++) if (!memcmp(sim_ble[i].addr, addr, 6)) { *out = sim_ble[i]; return true; } return false; }
 uint32_t ble_now_ms(void) { return sim_now_ms; }

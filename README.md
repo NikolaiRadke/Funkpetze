@@ -102,6 +102,10 @@ Walk around slowly: the bar grows as you approach the transmitter. Center return
 The bars in front of each device show the distance level. Devices that have been silent for 5 seconds turn
 grey and move to the end; after 30 seconds they disappear.
 
+Trackers also show how long they have been heard without a break ("14 min" in the list, "heard for 14 min" when
+locating). The count only runs while the Bluetooth page is open and starts again after 30 seconds of silence or
+when the tracker changes its address, so it is a lower bound.
+
 **Tracker alarm**
 
 | Color | Meaning |

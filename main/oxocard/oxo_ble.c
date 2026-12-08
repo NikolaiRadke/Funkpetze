@@ -134,6 +134,9 @@ static int gap_event(struct ble_gap_event *ev, void *arg) {
     if (alarm > devs[slot].alarm) devs[slot].alarm = alarm;
     uint8_t cat = ble_category(ev->disc.data, ev->disc.length_data);
     if (cat > devs[slot].cat) devs[slot].cat = cat; /* Scan-Antworten ohne Merkmal löschen nichts */
+    /* „Seit“ zählt nur, solange die Petze ununterbrochen zuhört und das Gerät nicht länger als
+     * 30 s schweigt (so lange bleibt es auch in der Liste); sonst beginnt es neu. */
+    if (!devs[slot].since_ms || t - devs[slot].seen_ms > 30000) devs[slot].since_ms = t ? t : 1;
     devs[slot].seen_ms = t ? t : 1;
     taskEXIT_CRITICAL(&mux);
     return 0;
@@ -185,6 +188,9 @@ void ble_shutdown(void) {
     if (!inited) return;
     ble_scan_stop();
     if (nimble_port_stop() == 0) nimble_port_deinit(); /* gibt auch den Controller frei */
+    taskENTER_CRITICAL(&mux); /* nicht zugehört: „seit“ beginnt beim nächsten Empfang neu */
+    for (int i = 0; i < MAX_DEV; i++) devs[i].since_ms = 0;
+    taskEXIT_CRITICAL(&mux);
     inited = synced = scanning = false;
     status = NULL;
 }

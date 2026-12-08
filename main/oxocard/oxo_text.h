@@ -48,6 +48,7 @@ extern uint8_t oxo_lang;
     X(S_WIFI_SCAN,   "suche Netze ...",      "scanning Wi-Fi",     "recherche réseaux",  "cerco reti ...",     "buscando redes") \
     X(S_BT_LOCK,     "Peilen BT",            "Locate BT",          "Localiser BT",       "Localizza BT",       "Localizar BT") \
     X(S_UNKNOWN,     "unbekannt",            "unknown",            "inconnu",            "sconosciuto",        "desconocido") \
+    X(S_BT_SINCE,    "empfangen seit %s",    "heard for %s",       "capté depuis %s",    "ricevuto da %s",     "recibido desde hace %s") \
     X(S_NO_SIGNAL,   "kein Signal",          "no signal",          "pas de signal",      "nessun segnale",     "sin señal") \
     X(S_WARMER,      "wärmer",               "warmer",             "plus chaud",         "più caldo",          "más caliente") \
     X(S_COLDER,      "kälter",               "colder",             "plus froid",         "più freddo",         "más frío") \

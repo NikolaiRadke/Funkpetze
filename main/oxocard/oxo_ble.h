@@ -12,8 +12,9 @@ typedef struct {
     uint32_t pkts;    /* empfangene Meldungen */
     uint8_t alarm;    /* 0 = unauffällig, 1 = Tracker (Zustand unbekannt), 2 = Tracker vom Besitzer getrennt */
     bool named;       /* Bezeichnung ist ein echter Gerätename */
-    uint8_t cat;      /* BLE_CAT_..., siehe oxo_ble_cat.h; belegt Füllbytes, Struktur bleibt 44 Byte */
+    uint8_t cat;      /* BLE_CAT_..., siehe oxo_ble_cat.h; belegt Füllbytes */
     uint32_t seen_ms;
+    uint32_t since_ms; /* ohne Unterbrechung empfangen seit (0 = noch nicht wieder gehört) */
     char label[18];
 } ble_dev_t;
 

@@ -25,11 +25,13 @@ static void dev(const char *label, bool named, int rssi, uint8_t alarm, uint8_t 
 static void s07_bluetooth_list(void) {
     sim_ble_n = 0;
     dev("AirTag", false, -55, 2, BLE_CAT_TRACKER, 1);
+    sim_ble[0].since_ms = sim_ble[0].seen_ms - 14 * 60000; /* seit 14 min zu hören */
     dev(TR(S_BLE_APPLE), false, -45, 0, BLE_CAT_NONE, 2);
     dev("Apple", false, -65, 0, BLE_CAT_NONE, 4);
     dev("JBL Tune", true, -75, 0, BLE_CAT_NONE, 5);
     dev("", false, -80, 0, BLE_CAT_NONE, 3);
     dev("SmartTag", false, -90, 1, BLE_CAT_TRACKER, 6);
+    sim_ble[sim_ble_n - 1].since_ms = sim_ble[sim_ble_n - 1].seen_ms - 3 * 60000;
     dev("", false, -92, 0, BLE_CAT_NONE, 7);
     dev("", false, -95, 0, BLE_CAT_NONE, 8);
     ble_mode = BLE_LIST;
@@ -40,6 +42,7 @@ static void s08_bluetooth_locate(void) { /* AirTag 03:02:01, -61 dBm, wärmer */
     sim_ble_n = 0;
     dev("AirTag", false, -61, 2, BLE_CAT_TRACKER, 0);
     sim_ble[0].addr[2] = 3, sim_ble[0].addr[1] = 2, sim_ble[0].addr[0] = 1;
+    sim_ble[0].since_ms = sim_ble[0].seen_ms - 14 * 60000;
     memcpy(ble_addr, sim_ble[0].addr, 6);
     ble_rate_reset = false;
     ble_fast = -61, ble_slow = -66, ble_pkts = 100, ble_lock_max = -61;

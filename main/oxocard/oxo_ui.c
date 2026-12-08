@@ -1112,6 +1112,16 @@ static const char *cat_name(uint8_t cat) { /* NULL = unbekannt */
          : cat == BLE_CAT_BEACON  ? TR(S_CAT_BEACON)  : NULL;
 }
 
+/* Wie lange ein Tracker schon ohne Unterbrechung zu hören ist; false = nicht anzeigen */
+static bool tracker_since(const ble_dev_t *d, char *out, size_t n) {
+    if (!d->since_ms || !(d->alarm || d->cat == BLE_CAT_TRACKER)) return false;
+    uint32_t m = (d->seen_ms - d->since_ms) / 60000;
+    if (m < 1) snprintf(out, n, "<1 min");
+    else if (m < 100) snprintf(out, n, "%u min", (unsigned)m);
+    else snprintf(out, n, "%u h", (unsigned)(m / 60));
+    return true;
+}
+
 static int ble_index(void) { /* Position des ausgewählten Geräts in der Liste, -1 = nicht da */
     for (int i = 0; i < ble_n; i++)
         if (!memcmp(ble_list[i].addr, ble_addr, 6)) return i;
@@ -1214,8 +1224,16 @@ static void draw_ble(void) {
         const char *cn = cat_name(d->cat);
         char nm[sizeof(d->label) + 16];
         if (cn) {
+            /* Tracker: darunter, wie lange er schon zu hören ist */
+            char since[12];
+            bool two = tracker_since(d, since, sizeof(since));
             int cw = lcd_text_width(cn, 1);
-            text_right(LCD_W - 8, y + 6, 1, ble_row_stale[r] ? RGB(80, 80, 90) : C_DIM, cn);
+            uint16_t cc = ble_row_stale[r] ? RGB(80, 80, 90) : C_DIM;
+            text_right(LCD_W - 8, two ? y : y + 6, 1, cc, cn);
+            if (two) {
+                text_right(LCD_W - 8, y + 13, 1, cc, since);
+                if (lcd_text_width(since, 1) > cw) cw = lcd_text_width(since, 1);
+            }
             snprintf(nm, sizeof(nm), "%s", l);
             for (int k = strlen(nm); k > 0 && lcd_text_width(nm, 2) > LCD_W - 8 - cw - 7 - 64;) {
                 nm[--k] = 0;
@@ -1280,7 +1298,7 @@ static void ble_lock_row(uint16_t *row, int y, void *ctx) {
 /* Peilansicht für Bluetooth und WLAN. pkts zählt die Messwerte; nur ein neuer Wert
  * bewegt die Mittelwerte. */
 static void draw_locate(const char *title, bool found, uint32_t age, int rssi, uint32_t pkts, const char *label,
-                        uint16_t label_color, const char *sub) {
+                        uint16_t label_color, const char *sub, const char *note) {
     ble_fresh = found && age < 5;
     if (found) {
         if (ble_rate_reset) {
@@ -1318,6 +1336,7 @@ static void draw_locate(const char *title, bool found, uint32_t age, int rssi, u
             text_center(172, 2, C_TEXT, TR(S_STEADY));
     } else
         text_center(72, 3, C_DIM, TR(S_GONE));
+    if (found && note) text_center(198, 1, C_DIM, note); /* unter dem Trend, über der Fußzeile */
     text(4, FOOT_Y + 2, 2, C_DIM, TR(S_BACK));
     if (found && age >= 3) { /* Gerät schweigt: wie lange schon */
         snprintf(s, sizeof(s), "%u s", (unsigned)age);
@@ -1338,8 +1357,12 @@ static void draw_ble_lock(void) {
     const char *cn = cat_name(ble_lock_cat);
     char sub[32];
     snprintf(sub, sizeof(sub), "%s  %02X:%02X:%02X", cn ? cn : TR(S_UNKNOWN), ble_addr[2], ble_addr[1], ble_addr[0]);
+    char since[12], note[48];
+    bool has = found && tracker_since(&d, since, sizeof(since));
+    if (has) snprintf(note, sizeof(note), TR(S_BT_SINCE), since);
     draw_locate(TR(S_BT_LOCK), found, age, found ? d.rssi : 0, found ? d.pkts : 0,
-                ble_lock_label[0] ? ble_lock_label : TR(S_UNKNOWN), alarm_color(ble_lock_alarm, ble_lock_label[0]), sub);
+                ble_lock_label[0] ? ble_lock_label : TR(S_UNKNOWN), alarm_color(ble_lock_alarm, ble_lock_label[0]), sub,
+                has ? note : NULL);
 }
 
 /* Tasten auf der Bluetooth-Seite. Rückgabe false: wie sonst behandeln (Seitenwechsel). */
@@ -1424,7 +1447,7 @@ static void draw_wifi_lock(void) {
     char sub[16];
     snprintf(sub, sizeof(sub), "%s%d", TR(S_CH_SHORT), found ? w.channel : 0);
     draw_locate(TR(S_WIFI_LOCK), found, age, found ? w.rssi_raw : 0, found ? w.hits : 0,
-                wifi_lock_label[0] ? wifi_lock_label : TR(S_HIDDEN), wifi_lock_label[0] ? C_TEXT : C_DIM, sub);
+                wifi_lock_label[0] ? wifi_lock_label : TR(S_HIDDEN), wifi_lock_label[0] ? C_TEXT : C_DIM, sub, NULL);
 }
 
 /* Tasten auf der WLAN-Seite: wie Bluetooth. Liste: hoch/runter blättert, Mitte wählt aus;
