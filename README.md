@@ -60,7 +60,7 @@ Left/right switches pages.
 
 | | |
 |---|---|
-| ![Start](docs/funkpetze/01_start.png) | ![Info](docs/funkpetze/02_info.png) |
+| <img src="docs/funkpetze/01_start.png" alt="Start" width="360"> | <img src="docs/funkpetze/02_info.png" alt="Info" width="360"> |
 | Up/down changes the language, center shows the info page. | Author, project page, free memory. |
 
 The language choice is stored in flash and survives a restart.
@@ -69,7 +69,7 @@ The language choice is stored in flash and survives a restart.
 
 | | |
 |---|---|
-| ![DECT](docs/funkpetze/03_dect_spectrum.png) | ![2.4 GHz](docs/funkpetze/04_24ghz_spectrum.png) |
+| <img src="docs/funkpetze/03_dect_spectrum.png" alt="DECT" width="360"> | <img src="docs/funkpetze/04_24ghz_spectrum.png" alt="2.4 GHz" width="360"> |
 | DECT base station (cordless phone) | Wi-Fi channels in the 2.4 GHz band |
 
 The upper part shows the current spectrum with a peak-hold line, the lower part a waterfall over time.
@@ -83,7 +83,7 @@ The bottom line names the strongest peak and how far it rises above the noise fl
 
 | | |
 |---|---|
-| ![Pick peak](docs/funkpetze/05_pick_peak.png) | ![Locate](docs/funkpetze/06_locate.png) |
+| <img src="docs/funkpetze/05_pick_peak.png" alt="Pick peak" width="360"> | <img src="docs/funkpetze/06_locate.png" alt="Locate" width="360"> |
 | Center: a marker jumps to the strongest peak; left/right moves it from peak to peak. | Center again: only this frequency is shown, as a large level bar with a maximum mark. |
 
 Up/down moves the marker from channel to channel (DECT 0–9, Wi-Fi 1–13), with or without a peak. At 2.4 GHz
@@ -96,7 +96,7 @@ Walk around slowly: the bar grows as you approach the transmitter. Center return
 
 | | |
 |---|---|
-| ![Bluetooth list](docs/funkpetze/07_bluetooth_list.png) | ![Bluetooth locate](docs/funkpetze/08_bluetooth_locate.png) |
+| <img src="docs/funkpetze/07_bluetooth_list.png" alt="Bluetooth list" width="360"> | <img src="docs/funkpetze/08_bluetooth_locate.png" alt="Bluetooth locate" width="360"> |
 | Devices sorted by alarm, then by signal strength. | Center: select (up/down), center again: locate. |
 
 The bars in front of each device show the distance level. Devices that have been silent for 5 seconds turn
@@ -147,7 +147,7 @@ when the transmitter is behind you.
 
 | | |
 |---|---|
-| ![Wi-Fi list](docs/funkpetze/12_wifi_list.png) | ![Wi-Fi locate](docs/funkpetze/13_wifi_locate.png) |
+| <img src="docs/funkpetze/12_wifi_list.png" alt="Wi-Fi list" width="360"> | <img src="docs/funkpetze/13_wifi_locate.png" alt="Wi-Fi locate" width="360"> |
 | Networks sorted by signal strength, with channel (`Ch6`). Up/down scrolls. | Center: select (up/down), center again: locate. |
 
 The list comes from a passive scan: Funkpetze listens for the beacons every router sends about ten times a
@@ -161,7 +161,7 @@ routers usually transmit stronger, so they tend to read too close. Warmer/colder
 
 | | |
 |---|---|
-| ![LTE upload](docs/funkpetze/14_lte_upload.png) | ![LTE flight mode](docs/funkpetze/15_lte_flight_mode.png) |
+| <img src="docs/funkpetze/14_lte_upload.png" alt="LTE upload" width="360"> | <img src="docs/funkpetze/15_lte_flight_mode.png" alt="LTE flight mode" width="360"> |
 | Phone uploading next to the Funkpetze (band 7, 2520–2540 MHz). | Same phone in flight mode; the yellow line still holds the earlier maximum. |
 
 Two pages show the frequencies on which phones transmit: **LTE B1** (1920–1980 MHz) and **LTE B7**
@@ -173,7 +173,7 @@ cannot receive. **Silence here proves nothing**, and the device test leaves thes
 
 | | | |
 |---|---|---|
-| ![Start](docs/funkpetze/09_device_test_start.png) | ![Switch off](docs/funkpetze/10_device_test_switch_off.png) | ![Result](docs/funkpetze/11_device_test_result.png) |
+| <img src="docs/funkpetze/09_device_test_start.png" alt="Start" width="260"> | <img src="docs/funkpetze/10_device_test_switch_off.png" alt="Switch off" width="260"> | <img src="docs/funkpetze/11_device_test_result.png" alt="Result" width="260"> |
 
 1. Place the Funkpetze **right next to** the device (within 30 cm) and switch the device on. Center.
 2. Funkpetze measures and tells you when it has enough data. Switch the device **off**. Center.
