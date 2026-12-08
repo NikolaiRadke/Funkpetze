@@ -6,6 +6,7 @@
 - The LTE B7 page becomes "2.5 GHz/B7" and starts at 2484 MHz, so there is no gap above the 2.4 GHz band any more (nRF24 modules transmit up to 2525 MHz); a dashed line marks 2500 MHz. In pick mode, up/down now steps on freely past the last channel.
 - Bluetooth device types: the list and the locate view show whether a device is a tracker (AirTag, Find My accessory, SmartTag, Google Find Hub, Tile, Chipolo), a sensor (BTHome v2) or a beacon (iBeacon, Eddystone); everything else is "unknown" when locating. Nothing is hidden, sorting and alarm colors are unchanged.
 - Trackers show how long they have been heard without a break (list and locate view).
+- Device test also checks 2484–2500 MHz above the Wi-Fi band (for example nRF24 radio modules); LTE stays out.
 - Device test: the hint "pull the plug" is gone; switching off is enough (for standby see the README tip).
 
 ## 1.2 (06.12.2026)

@@ -77,6 +77,7 @@
  * 1.3: Bluetooth: Gerätekategorie (Tracker, Sensor, Beacon) klein rechts in der Liste und
  *      in der Peilzeile; unbekannte nur beim Peilen. Nichts wird ausgeblendet (oxo_ble_cat.c).
  *      Gerätetest: Hinweis "Stecker ziehen" entfernt, Ausschalten genügt.
+ * 1.3: Gerätetest prüft zusätzlich 2484-2500 MHz über dem WLAN-Band (ein Abschnitt, ohne LTE).
  * 1.3: Seite LTE B7 wird "2,5 GHz/B7" (2484-2570 MHz, Linie bei 2500): keine Lücke über dem
  *      WLAN-Band (nRF24 bis 2525 MHz). Auswahlmodus: hoch/runter geht hinter dem letzten Kanal
  *      frei weiter (2,4 GHz 5 MHz, sonst 1 MHz).
@@ -150,7 +151,7 @@ static const view_t bands[] = {
      * 8,8 MHz von seiner Abstimmung entfernt (sauberer Filterbereich ~±11 MHz) */
     {"2,4 GHz", 2400000, 2484000, 5, {2408, 2425, 2442, 2459, 2476}, 5, 0, 0},
     /* Mobilfunk-Uplink (Handy sendet): B1 1920-1980 MHz, B7 2500-2570 MHz, je vier
-     * Abschnitte. Nur zum Hinschauen und Peilen, nicht im Gerätetest (siehe T_VIEWS). B7 am Gerät
+     * Abschnitte. Nur zum Hinschauen und Peilen; der Gerätetest prüft nur 2484-2500 MHz (siehe T_VIEWS). B7 am Gerät
      * geprüft (Handy beim Hochladen, Gegenprobe Flugmodus), B1 noch nicht. B1 liegt wie DECT in der Umweg-Abstimmung: Der Störblock liegt bei
      * 2,2*LO-2281 ... 2,2*LO-2263 MHz, für LO >= 1928 also oberhalb des eigenen Abschnitts. */
     {"LTE B1", 1920000, 1980000, 4, {1928, 1943, 1958, 1973}, 4, 0, 0},
@@ -609,6 +610,7 @@ static int ov_next;
 static const char *vname(const view_t *v) {
     if (oxo_lang == L_EN && !strcmp(v->name, "2,4 GHz")) return "2.4 GHz";
     if (oxo_lang == L_EN && !strcmp(v->name, "2,5 GHz/B7")) return "2.5 GHz/B7";
+    if (oxo_lang == L_EN && !strcmp(v->name, "2,5 GHz")) return "2.5 GHz"; /* Gerätetest */
     return v->name;
 }
 
@@ -1535,10 +1537,14 @@ enum { T_IDLE, T_ON1, T_ASK_OFF, T_OFF, T_ASK_ON, T_ON2, T_RESULT };
 #define T_STEP     3  /* Fensterabstand in Spalten (2,4 GHz ~1 MHz) */
 #define T_NWIN     80
 #define T_FINDS    5
-/* Der Gerätetest prüft nur die ersten beiden Ansichten (DECT, 2,4 GHz). LTE bleibt draußen:
- * Ein Handy sendet in 1-ms-Häppchen, die kurzen Mitschnitte treffen sie zu selten für eine
- * sichere Ja/Nein-Aussage (am Gerät: deutlich im Spektrum, im Test "kein Unterschied"). */
-#define T_VIEWS    2
+/* Der Gerätetest prüft DECT, 2,4 GHz und 2484-2500 MHz über dem WLAN-Band (nRF24-Module
+ * senden bis 2525 MHz). LTE bleibt draußen: Ein Handy sendet in 1-ms-Häppchen, die kurzen
+ * Mitschnitte treffen sie zu selten für eine sichere Ja/Nein-Aussage (am Gerät: deutlich im
+ * Spektrum, im Test "kein Unterschied"); ein Handy in der Nähe würde den Test auch nur stören. */
+#define T_VIEWS    3
+#define T_GAP      2 /* Ansicht 2484-2500 MHz: nur im Test, ein Abschnitt */
+static const view_t t_gap = {"2,5 GHz", 2484000, 2500000, 1, {2492}, 8, 0, 0};
+static const view_t *const t_views[T_VIEWS] = {&bands[0], &bands[1], &t_gap};
 static int t_state = T_IDLE;
 static int64_t t_start_us, t_new_us; /* Beginn, letzter neuer Höchstwert */
 static int t_len_s;                  /* Dauer jeder Messung (aus der ersten) */
@@ -1553,8 +1559,8 @@ static int t_nfind, t_diag_z;
 static int t_seconds(void) { return (int)((esp_timer_get_time() - t_start_us) / 1000000); }
 static int t_phase(void) { return t_state == T_ON1 ? 0 : t_state == T_OFF ? 1 : 2; }
 static bool t_running(void) { return t_state == T_ON1 || t_state == T_OFF || t_state == T_ON2; }
-static int t_win_cols(int v) { /* Fensterbreite in Spalten: ein Funkkanal */
-    int w = (is_wifi_view(&bands[v]) ? 20000 : 1728) / col_width_khz(&bands[v]);
+static int t_win_cols(int v) { /* Fensterbreite in Spalten: ein Funkkanal (nRF24 bei 2 Mbit/s: 2 MHz) */
+    int w = (v == T_GAP ? 2000 : is_wifi_view(t_views[v]) ? 20000 : 1728) / col_width_khz(t_views[v]);
     return w < 1 ? 1 : w;
 }
 static int t_nwin(int v) {
@@ -1597,7 +1603,7 @@ static void t_analyze(void) {
             for (int i = 0; i < t_nwin(v); i++)
                 if (zs[v][i] > bz) bz = zs[v][i], bv = v, bi = i;
         if (!bz) break;
-        t_find[t_nfind] = (t_find_t){bv, col_khz(&bands[bv], bi * T_STEP + t_win_cols(bv) / 2), bz};
+        t_find[t_nfind] = (t_find_t){bv, col_khz(t_views[bv], bi * T_STEP + t_win_cols(bv) / 2), bz};
         int k = t_win_cols(bv) / T_STEP;
         for (int j = bi - k; j <= bi + k; j++)
             if (j >= 0 && j < T_NWIN) zs[bv][j] = 0;
@@ -1630,7 +1636,7 @@ static void t_ingest(int p, int v, int f) {
 static void t_measure_step(void) {
     int p = t_phase(), v = t_view;
     t_view = (t_view + 1) % T_VIEWS;
-    if (!measure_view(&bands[v])) return;
+    if (!measure_view(t_views[v])) return;
     t_ingest(p, v, median_cols());
     /* Genug gemessen? */
     int sec = t_seconds(), quiet = (int)((esp_timer_get_time() - t_new_us) / 1000000);
@@ -1695,16 +1701,17 @@ static void draw_test(void) {
             /* Nur das Band mit dem deutlichsten Unterschied: Frequenzen sind im Nahbereich
              * unzuverlässig (ein starker Sender erzeugt Spiegelbilder, auch im DECT-Bild).
              * Das andere Band nur, wenn es dort fast genauso deutlich war (mind. 3/4). */
-            static const int hint[T_VIEWS][2] = {{S_T_HINT_D1, S_T_HINT_D2}, {S_T_HINT_W1, S_T_HINT_W2}};
+            static const int hint[T_VIEWS][2] = {{S_T_HINT_D1, S_T_HINT_D2}, {S_T_HINT_W1, S_T_HINT_W2},
+                                                 {S_T_HINT_N1, S_T_HINT_N2}};
             int bv = t_find[0].view, be = t_find[0].excess, other = -1;
             for (int i = 1; i < t_nfind; i++)
                 if (t_find[i].view != bv && t_find[i].excess >= be * 3 / 4) other = t_find[i].view;
             text_center(34, 2, RGB(255, 40, 40), TR(S_T_FOUND));
-            text_center(68, 3, C_TEXT, vname(&bands[bv]));
+            text_center(68, 3, C_TEXT, vname(t_views[bv]));
             text_center(124, 2, C_DIM, TR(hint[bv][0]));
             text_center(150, 2, C_DIM, TR(hint[bv][1]));
             if (other >= 0) {
-                snprintf(s, sizeof(s), TR(S_T_ALSO), vname(&bands[other]));
+                snprintf(s, sizeof(s), TR(S_T_ALSO), vname(t_views[other]));
                 text_center(182, 2, C_ACCENT, s);
             }
         } else {

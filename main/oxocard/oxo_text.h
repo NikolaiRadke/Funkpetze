@@ -84,6 +84,8 @@ extern uint8_t oxo_lang;
     X(S_T_HINT_D2,   "telefon o. Ä.",        "or similar",         "fil ou autre",       "o simile",           "cable o similar") \
     X(S_T_HINT_W1,   "WLAN, Bluetooth",      "WiFi, Bluetooth",    "Wi-Fi, Bluetooth",   "Wi-Fi, Bluetooth",   "Wi-Fi, Bluetooth") \
     X(S_T_HINT_W2,   "o. Ä.",                "or similar",         "ou autre",           "o simile",           "o similar") \
+    X(S_T_HINT_N1,   "Funkmodul über",       "Radio module",       "Module radio",       "Modulo radio",       "Módulo de radio") \
+    X(S_T_HINT_N2,   "dem WLAN-Band",        "above Wi-Fi",        "hors bande Wi-Fi",   "sopra il Wi-Fi",     "sobre el Wi-Fi") \
     X(S_T_ALSO,      "auch: %s",             "also: %s",           "aussi: %s",          "anche: %s",          "también: %s") \
     X(S_T_NONE_1,    "kein",                 "no",                 "aucune",             "nessuna",            "sin") \
     X(S_T_NONE_2,    "Unterschied",          "difference",         "différence",         "differenza",         "diferencia") \
