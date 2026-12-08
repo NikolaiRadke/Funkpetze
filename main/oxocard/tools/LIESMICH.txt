@@ -4,3 +4,12 @@ petze_messung.py      rohe I/Q-Aufnahmen über die serielle Schnittstelle (ESP-S
 petze_geraetetest.py  Messdaten für die Kalibrierung des Gerätetests (Befehl OXOCOLS)
 
 Beide brauchen nur pyserial und die Oxocard am USB-Anschluss (460800 Baud).
+
+petze_bilder.py       Bildschirmfotos fürs README ohne Gerät: übersetzt den echten Oberflächen-
+                      und Schriftcode am PC (Szenen in bildschirm/szenen.c) und schreibt PNGs
+                      nach docs/funkpetze. Braucht nur einen C-Compiler (cc/gcc).
+                        --sprache de|en|fr|it|es   Sprache (Standard en)
+                        --ziel ORDNER              anderer Zielordner
+                        --pruefen                  nur vergleichen, ob die Bilder noch stimmen
+                        --uebersicht               auch Kacheln in 00_overview.png (Pillow)
+                      Neue Szene: Funktion in szenen.c anlegen, Zustand setzen, draw_...() aufrufen.
