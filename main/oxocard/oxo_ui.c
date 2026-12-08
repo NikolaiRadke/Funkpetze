@@ -77,6 +77,7 @@
  * 1.3: Bluetooth: Gerätekategorie (Tracker, Sensor, Beacon) klein rechts in der Liste und
  *      in der Peilzeile; unbekannte nur beim Peilen. Nichts wird ausgeblendet (oxo_ble_cat.c).
  *      Gerätetest: Hinweis "Stecker ziehen" entfernt, Ausschalten genügt.
+ * 1.3: Bluetooth- und WLAN-Liste: angewählter Name läuft durch, wenn er nicht passt.
  * 1.3: Spektrum-Peilung auf 2,4 GHz nennt das stärkste Netz auf dem Kanal und seinen Hersteller.
  * 1.3: Gerätetest prüft zusätzlich 2484-2500 MHz über dem WLAN-Band (ein Abschnitt, ohne LTE).
  * 1.3: Seite LTE B7 wird "2,5 GHz/B7" (2484-2570 MHz, Linie bei 2500): keine Lücke über dem
@@ -694,6 +695,28 @@ static void chan_step(int dir) { /* dir +1 = nächster Kanal zu höheren Frequen
  * Spektrum steht so lange); Namen älter als 5 min werden nicht mehr gezeigt. */
 #define WIFI_NAMES_MAX_AGE 300000000LL
 static bool wifi_names_pending, wifi_names_scanning;
+/* Laufschrift: schreibt nach out den Ausschnitt von s, der in fit Zeichen passt. Passt s ganz,
+ * kommt es unverändert zurück (Rückgabe false). Sonst 1,5 s stehen, alle 0,25 s ein Zeichen
+ * weiter, am Ende 1,5 s stehen, von vorn; t0 = Beginn (beim Anwählen setzen). Zählt Zeichen,
+ * nicht Bytes (UTF-8). out mindestens 40 Byte wie lcd_text_t.text. */
+static bool marquee(char *out, size_t n, const char *s, int fit, int64_t t0) {
+    int len = 0;
+    for (const char *q = s; *q; q++) len += ((uint8_t)*q & 0xC0) != 0x80;
+    if (len <= fit || fit < 1) {
+        snprintf(out, n, "%s", s);
+        return false;
+    }
+    int steps = len - fit, ms = (int)((esp_timer_get_time() - t0) / 1000) % (3000 + steps * 250);
+    int off = ms < 1500 ? 0 : ms < 1500 + steps * 250 ? (ms - 1500) / 250 : steps;
+    for (int k = 0; k < off && *s; k++)
+        do s++; while (((uint8_t)*s & 0xC0) == 0x80);
+    int b = 0;
+    for (int k = 0; k < fit && s[b] && b < (int)n - 5; k++)
+        do out[b] = s[b], b++; while (((uint8_t)s[b] & 0xC0) == 0x80);
+    out[b] = 0;
+    return true;
+}
+
 /* Stärkstes WLAN auf dem Kanal bei f (kHz) aus dem letzten Scan; Rückgabe: Anzahl Netze */
 static int wifi_best_at(int f, wifi_net_t *best) {
     if (f < 2400000 || f > 2484000) return 0; /* außerhalb des WLAN-Bands: kein Netz */
@@ -897,24 +920,11 @@ static void draw_lock(void) {
     fmt_mhz(s, sizeof(s), lock_khz);
     text_center(lock_info[0] ? 30 : 40, 2, C_MARK, s);
     if (lock_info[0]) { /* Netz auf dem Kanal und Hersteller; zu lang: Laufschrift */
-        const char *p = lock_info;
-        int n = 0, fit = (LCD_W - 8) / (lcd_text_width("M", 2));
-        for (const char *q = p; *q; q++) n += ((uint8_t)*q & 0xC0) != 0x80; /* Zeichen, nicht Bytes */
-        if (n <= fit)
-            text_center(56, 2, C_TEXT, p);
-        else {
-            /* 1,5 s stehen, dann alle 0,25 s ein Zeichen weiter, am Ende 1,5 s stehen, von vorn */
-            int steps = n - fit, ms = (int)((esp_timer_get_time() - lock_info_t0) / 1000) % (3000 + steps * 250);
-            int off = ms < 1500 ? 0 : ms < 1500 + steps * 250 ? (ms - 1500) / 250 : steps;
-            for (int k = 0; k < off && *p; k++)
-                do p++; while (((uint8_t)*p & 0xC0) == 0x80);
-            char w[40]; /* wie lcd_text_t.text */
-            int b = 0;
-            for (int k = 0; k < fit && p[b] && b < (int)sizeof(w) - 4; k++)
-                do w[b] = p[b], b++; while (((uint8_t)p[b] & 0xC0) == 0x80);
-            w[b] = 0;
+        char w[40];
+        if (marquee(w, sizeof(w), lock_info, (LCD_W - 8) / lcd_text_width("M", 2), lock_info_t0))
             text(4, 56, 2, C_TEXT, w);
-        }
+        else
+            text_center(56, 2, C_TEXT, w);
     }
     snprintf(s, sizeof(s), "%+d dB", lock_show / 2);
     text_center(lock_info[0] ? 82 : 70, 3, level_color(lock_show / 2), s);
@@ -1140,6 +1150,16 @@ static ble_dev_t ble_list[40];
 static int ble_n, ble_first, ble_mode = BLE_LIST;
 static int64_t ble_drawn;
 static uint8_t ble_addr[6];   /* ausgewähltes Gerät */
+/* Laufschrift für die angewählte Zeile: Beginn neu, sobald eine andere Zeile gewählt ist */
+static int64_t sel_t0;
+static uint8_t sel_key[6];
+static int64_t sel_start(const uint8_t key[6]) {
+    if (memcmp(sel_key, key, 6)) {
+        memcpy(sel_key, key, 6);
+        sel_t0 = esp_timer_get_time();
+    }
+    return sel_t0;
+}
 static int ble_lock_max;      /* Höchstwert beim Peilen, dBm */
 static char ble_lock_label[18];
 static uint8_t ble_lock_alarm;
@@ -1267,6 +1287,8 @@ static void draw_ble(void) {
          * Unbekannte Geräte bekommen hier kein Label (nur beim Peilen). */
         const char *cn = cat_name(d->cat);
         char nm[sizeof(d->label) + 16];
+        const char *full = l;     /* ungekürzt, für die Laufschrift */
+        int room = LCD_W - 72;    /* Platz für den Namen in Pixeln, ohne Kategorie bis zum Rollbalken */
         if (cn) {
             /* Tracker: darunter, wie lange er schon zu hören ist */
             char since[12];
@@ -1278,13 +1300,19 @@ static void draw_ble(void) {
                 text_right(LCD_W - 8, y + 13, 1, cc, since);
                 if (lcd_text_width(since, 1) > cw) cw = lcd_text_width(since, 1);
             }
+            room = LCD_W - 8 - cw - 7 - 64;
             snprintf(nm, sizeof(nm), "%s", l);
-            for (int k = strlen(nm); k > 0 && lcd_text_width(nm, 2) > LCD_W - 8 - cw - 7 - 64;) {
+            for (int k = strlen(nm); k > 0 && lcd_text_width(nm, 2) > room;) {
                 nm[--k] = 0;
                 while (k > 0 && ((uint8_t)nm[k - 1] & 0xC0) == 0x80) nm[--k] = 0; /* kein halbes Umlaut-Zeichen */
                 if (k > 0 && ((uint8_t)nm[k - 1] & 0xC0) == 0xC0) nm[--k] = 0;
             }
             l = nm;
+        }
+        char run[40];
+        if (ble_mode == BLE_SELECT && ble_first + r == idx) { /* angewählt: ganzer Name als Laufschrift */
+            marquee(run, sizeof(run), full, room / lcd_text_width("M", 2), sel_start(d->addr));
+            l = run;
         }
         text(64, y, 2, ble_row_stale[r] ? RGB(80, 80, 90) : alarm_color(d->alarm, d->label[0]), l);
     }
@@ -1475,9 +1503,14 @@ static void draw_wifi(void) {
         text_right(LCD_W - 8, y, 2, C_DIM, s);
         /* Name kürzen, bis er vor die Kanalnummer passt */
         int room = LCD_W - 8 - lcd_text_width(s, 2) - 10 - 64;
-        char name[34];
-        snprintf(name, sizeof(name), "%s", w->ssid[0] ? w->ssid : TR(S_HIDDEN));
-        for (int l = strlen(name); l > 0 && lcd_text_width(name, 2) > room; l--) name[l - 1] = 0;
+        char name[40];
+        if (wifi_mode == BLE_SELECT && wifi_first + r == wifi_index()) /* angewählt: Laufschrift */
+            marquee(name, sizeof(name), w->ssid[0] ? w->ssid : TR(S_HIDDEN), room / lcd_text_width("M", 2),
+                    sel_start(w->bssid));
+        else {
+            snprintf(name, sizeof(name), "%s", w->ssid[0] ? w->ssid : TR(S_HIDDEN));
+            for (int l = strlen(name); l > 0 && lcd_text_width(name, 2) > room; l--) name[l - 1] = 0;
+        }
         text(64, y, 2, w->ssid[0] ? C_TEXT : C_DIM, name);
     }
     if (wifi_n) text(4, FOOT_Y + 2, 2, C_DIM, TR(wifi_mode == BLE_SELECT ? S_BT_LOCATE : S_BT_SELECT));
@@ -1945,7 +1978,7 @@ static void ui_task(void *arg) {
                 wifi_mode = BLE_LIST;
             }
             wifi_list_poll();
-            if (esp_timer_get_time() - wifi_drawn > (wifi_mode == BLE_LOCK ? 150000 : 500000)) {
+            if (esp_timer_get_time() - wifi_drawn > (wifi_mode == BLE_LOCK ? 150000 : wifi_mode == BLE_SELECT ? 250000 : 500000)) {
                 if (wifi_mode == BLE_LOCK) draw_wifi_lock();
                 else draw_wifi();
                 wifi_drawn = esp_timer_get_time();
@@ -1962,7 +1995,7 @@ static void ui_task(void *arg) {
                 ble_on = true;
                 ble_drawn = 0;
             }
-            if (esp_timer_get_time() - ble_drawn > (ble_mode == BLE_LOCK ? 200000 : 500000)) {
+            if (esp_timer_get_time() - ble_drawn > (ble_mode == BLE_LOCK ? 200000 : ble_mode == BLE_SELECT ? 250000 : 500000)) {
                 if (ble_mode == BLE_LOCK) draw_ble_lock();
                 else draw_ble();
                 ble_drawn = esp_timer_get_time();
