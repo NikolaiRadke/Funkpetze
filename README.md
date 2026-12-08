@@ -163,7 +163,7 @@ routers usually transmit stronger, so they tend to read too close. Warmer/colder
 | ![Start](docs/funkpetze/09_device_test_start.png) | ![Switch off](docs/funkpetze/10_device_test_switch_off.png) | ![Result](docs/funkpetze/11_device_test_result.png) |
 
 1. Place the Funkpetze **right next to** the device (within 30 cm) and switch the device on. Center.
-2. Funkpetze measures and tells you when it has enough data. Switch the device **off** (pull the plug). Center.
+2. Funkpetze measures and tells you when it has enough data. Switch the device **off**. Center.
 3. Switch it **on** again, wait until it is running, center.
 4. Result: **TRANSMITS if ON** with the band (DECT or 2.4 GHz), or **no difference**.
 

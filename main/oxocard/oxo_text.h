@@ -70,7 +70,6 @@ extern uint8_t oxo_lang;
     X(S_T_ENOUGH,    "Genug gemessen.",      "Enough data.",       "Assez mesuré.",      "Basta così.",        "Suficiente.") \
     X(S_T_NOW,       "Jetzt Gerät",          "Now switch it",      "Maintenant",         "Adesso",             "Ahora") \
     X(S_T_OFF,       "AUS",                  "OFF",                "ÉTEINDRE",           "SPEGNERE",           "APAGAR") \
-    X(S_T_PLUG,      "(Stecker ziehen)",     "(pull the plug)",    "(débrancher)",       "(stacca la spina)",  "(desenchufar)") \
     X(S_T_IS_OFF,    "Mitte: ist aus",       "Center: it's off",   "Centre: éteint",     "Centro: spento",     "Centro: apagado") \
     X(S_T_ALMOST,    "Fast fertig.",         "Almost done.",       "Presque fini.",      "Quasi finito.",      "Casi listo.") \
     X(S_T_AGAIN,     "Gerät wieder",         "Switch it back",     "Ensuite",            "Di nuovo",           "Vuelva a") \

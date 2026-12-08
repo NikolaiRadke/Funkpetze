@@ -76,6 +76,7 @@
  *      (rx_recalibrate_cached): DECT 67 -> 43 ms je Bild, Peilen unverändert gut.
  * 1.3: Bluetooth: Gerätekategorie (Tracker, Sensor, Beacon) klein rechts in der Liste und
  *      in der Peilzeile; unbekannte nur beim Peilen. Nichts wird ausgeblendet (oxo_ble_cat.c).
+ *      Gerätetest: Hinweis "Stecker ziehen" entfernt, Ausschalten genügt.
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
  * BLE-Test: dritte Seite "Bluetooth" (links/rechts hinter 2,4 GHz). Dort ruht das SDR,
  * stattdessen läuft ein passiver BLE-Scan über den Bluetooth-Empfänger des ESP32.
@@ -1612,7 +1613,6 @@ static void draw_test(void) {
         text_center(36, 2, C_DIM, TR(S_T_ENOUGH));
         text_center(70, 2, C_TEXT, TR(S_T_NOW));
         text_center(100, 3, RGB(90, 160, 255), TR(S_T_OFF));
-        text_center(160, 2, C_TEXT, TR(S_T_PLUG));
         foot = TR(S_T_IS_OFF);
         break;
     case T_ASK_ON:
