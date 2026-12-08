@@ -2,7 +2,8 @@
  *
  * Nutzt den eingebauten Bluetooth-Empfänger des ESP32. Aktiver Scan (ab 3.0): Die Petze
  * schickt kurze Scan-Anfragen mit zufälliger Adresse, damit Geräte ihren Namen nennen. Erkennt Geräte an Name, Hersteller-ID und
- * Dienst-UUIDs; bekannte Tracker werden markiert. */
+ * Dienst-UUIDs; bekannte Tracker werden markiert. Die Kategorie (Tracker, Sensor, Beacon)
+ * bestimmt oxo_ble_cat.c. */
 #include "oxo_ble.h"
 #include "oxo_text.h"
 #include <stdio.h>
@@ -131,6 +132,8 @@ static int gap_event(struct ble_gap_event *ev, void *arg) {
         devs[slot].named = is_name;
     }
     if (alarm > devs[slot].alarm) devs[slot].alarm = alarm;
+    uint8_t cat = ble_category(ev->disc.data, ev->disc.length_data);
+    if (cat > devs[slot].cat) devs[slot].cat = cat; /* Scan-Antworten ohne Merkmal löschen nichts */
     devs[slot].seen_ms = t ? t : 1;
     taskEXIT_CRITICAL(&mux);
     return 0;

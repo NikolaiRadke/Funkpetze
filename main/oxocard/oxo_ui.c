@@ -1,4 +1,4 @@
-/* Funkpetze 1.2 – Oberfläche für die Oxocard Connect (Entwicklungsstände siehe unten)
+/* Funkpetze 1.3 – Oberfläche für die Oxocard Connect (Entwicklungsstände siehe unten)
  *
  * 2.0 = Signalverarbeitung exakt wie Stufe 1.0 (Werksfilter, Verstärkung 40,
  * Maximum über die energiereichsten Blöcke). Geändert gegenüber 1.0 nur:
@@ -74,6 +74,8 @@
  * 1.2: Bluetooth-Seite ohne „BT startet ...“ (stand über den ersten Geräten).
  * 1.2: DECT-Kalibrierung je Abstimmung gemerkt und zurückgeladen statt neu gemessen
  *      (rx_recalibrate_cached): DECT 67 -> 43 ms je Bild, Peilen unverändert gut.
+ * 1.3: Bluetooth: Gerätekategorie (Tracker, Sensor, Beacon) klein rechts in der Liste und
+ *      in der Peilzeile; unbekannte nur beim Peilen. Nichts wird ausgeblendet (oxo_ble_cat.c).
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
  * BLE-Test: dritte Seite "Bluetooth" (links/rechts hinter 2,4 GHz). Dort ruht das SDR,
  * stattdessen läuft ein passiver BLE-Scan über den Bluetooth-Empfänger des ESP32.
@@ -1010,7 +1012,7 @@ static void draw_home(void) {
     }
     if (home_info) {
         char s[40];
-        text(4, 2, 2, C_ACCENT, "Funkpetze 1.2");
+        text(4, 2, 2, C_ACCENT, "Funkpetze 1.3");
         text_center(32, 2, C_TEXT, "Nikolai Radke");
         text_center(60, 2, C_DIM, "github.com/");
         text_center(84, 2, C_DIM, "NikolaiRadke/");
@@ -1033,7 +1035,7 @@ static void draw_home(void) {
         return;
     }
     text_center(22, 2, C_ACCENT, "Funkpetze");
-    text_center(54, 2, C_TEXT, "Version 1.2");
+    text_center(54, 2, C_TEXT, "Version 1.3");
     text(112, 100, 2, C_PAD_UD, TR(S_LANG_LABEL));
     text(112, 124, 2, C_PAD_UD, TR(S_LANG_NAME));
     text(112, 160, 2, C_PAD_LR, TR(S_BROWSE));
@@ -1057,11 +1059,17 @@ static uint8_t ble_addr[6];   /* ausgewähltes Gerät */
 static int ble_lock_max;      /* Höchstwert beim Peilen, dBm */
 static char ble_lock_label[18];
 static uint8_t ble_lock_alarm;
+static uint8_t ble_lock_cat;
 #define BLE_ROWS 6
 #define BLE_ROW_Y(i) (32 + (i) * 30)
 
 static uint16_t alarm_color(uint8_t alarm, bool labeled) {
     return alarm == 2 ? RGB(255, 60, 40) : alarm == 1 ? RGB(255, 200, 0) : labeled ? C_TEXT : C_DIM;
+}
+
+static const char *cat_name(uint8_t cat) { /* NULL = unbekannt */
+    return cat == BLE_CAT_TRACKER ? TR(S_CAT_TRACKER) : cat == BLE_CAT_SENSOR ? TR(S_CAT_SENSOR)
+         : cat == BLE_CAT_BEACON  ? TR(S_CAT_BEACON)  : NULL;
 }
 
 static int ble_index(void) { /* Position des ausgewählten Geräts in der Liste, -1 = nicht da */
@@ -1160,6 +1168,21 @@ static void draw_ble(void) {
         if (!l[0]) {
             snprintf(a, sizeof(a), "? %02X:%02X:%02X", d->addr[2], d->addr[1], d->addr[0]);
             l = a;
+        }
+        /* Kategorie klein rechts in der Zeile, der Name wird gekürzt, bis er daneben passt.
+         * Unbekannte Geräte bekommen hier kein Label (nur beim Peilen). */
+        const char *cn = cat_name(d->cat);
+        char nm[sizeof(d->label) + 16];
+        if (cn) {
+            int cw = lcd_text_width(cn, 1);
+            text_right(LCD_W - 8, y + 6, 1, ble_row_stale[r] ? RGB(80, 80, 90) : C_DIM, cn);
+            snprintf(nm, sizeof(nm), "%s", l);
+            for (int k = strlen(nm); k > 0 && lcd_text_width(nm, 2) > LCD_W - 8 - cw - 7 - 64;) {
+                nm[--k] = 0;
+                while (k > 0 && ((uint8_t)nm[k - 1] & 0xC0) == 0x80) nm[--k] = 0; /* kein halbes Umlaut-Zeichen */
+                if (k > 0 && ((uint8_t)nm[k - 1] & 0xC0) == 0xC0) nm[--k] = 0;
+            }
+            l = nm;
         }
         text(64, y, 2, ble_row_stale[r] ? RGB(80, 80, 90) : alarm_color(d->alarm, d->label[0]), l);
     }
@@ -1270,9 +1293,11 @@ static void draw_ble_lock(void) {
     if (found) {
         if (d.label[0]) snprintf(ble_lock_label, sizeof(ble_lock_label), "%s", d.label);
         ble_lock_alarm = d.alarm;
+        ble_lock_cat = d.cat;
     }
-    char sub[16];
-    snprintf(sub, sizeof(sub), "%02X:%02X:%02X", ble_addr[2], ble_addr[1], ble_addr[0]);
+    const char *cn = cat_name(ble_lock_cat);
+    char sub[32];
+    snprintf(sub, sizeof(sub), "%s  %02X:%02X:%02X", cn ? cn : TR(S_UNKNOWN), ble_addr[2], ble_addr[1], ble_addr[0]);
     draw_locate(TR(S_BT_LOCK), found, age, found ? d.rssi : 0, found ? d.pkts : 0,
                 ble_lock_label[0] ? ble_lock_label : TR(S_UNKNOWN), alarm_color(ble_lock_alarm, ble_lock_label[0]), sub);
 }
@@ -1418,6 +1443,7 @@ static bool handle_ble(uint8_t e) {
             ble_rate_reset = true;
             snprintf(ble_lock_label, sizeof(ble_lock_label), "%s", ble_list[i].label);
             ble_lock_alarm = ble_list[i].alarm;
+            ble_lock_cat = ble_list[i].cat;
         } else if (e == EV_CENTER_LONG)
             ble_mode = BLE_LIST;
         return true;

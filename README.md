@@ -113,6 +113,20 @@ A tracker only reports "separated" after it has been away from its owner for a w
 15 minutes). Neighbours' devices are visible too: in an apartment building, red does not automatically mean
 that the tracker is meant for you. Locate it.
 
+**Device type**
+
+A short label on the right of a row says what kind of device it is. Only clearly defined formats count;
+nothing is guessed, and no device is hidden because of its type.
+
+| Label | Recognised by |
+|---|---|
+| **Tracker** | AirTag, Find My accessory, Samsung SmartTag, Google Find Hub tracker, Tile, Chipolo |
+| **Sensor** | BTHome v2 (thermometers, door contacts, buttons ...) |
+| **Beacon** | iBeacon, Eddystone |
+
+All other devices get no label in the list and show "unknown" when locating. iPhones, Macs and AirPods are not
+trackers. Xiaomi devices (MiBeacon) stay "unknown" because their format does not say whether a device is a sensor.
+
 **Bluetooth locate** shows a distance level instead of a raw number:
 
 | Level | Signal | Rough meaning |
@@ -210,6 +224,7 @@ Where to find things:
 |---|---|
 | `main/oxocard/oxo_ui.c` | User interface, signal processing, locate, device test |
 | `main/oxocard/oxo_ble.c` | Bluetooth scan and tracker detection |
+| `main/oxocard/oxo_ble_cat.c` | Bluetooth device type (tracker, sensor, beacon); tested by `tests/test_ble_category.py` |
 | `main/oxocard/oxo_text.h` | All texts, one column per language |
 | `main/oxocard/oxo_lcd.c` | Display driver (ST7789) and fonts |
 | `main/oxocard/splash.svg` | Start image; `mksplash.py` turns it into `splash.h` |
@@ -240,6 +255,11 @@ Funkpetze is free and open source. If you like it, a coffee keeps it going:
 - **ESP-SDR:** [ESPARGOS project](https://espargos.net/espsdr/), on which all reception is based.
   Funkpetze is based on ESP-SDR commit `3ab3b65`.
 - **Display fonts:** bitmaps generated from DejaVu Sans Mono (DejaVu fonts license)
+- **Bluetooth device types:** tracker types from [AirGuard](https://github.com/seemoo-lab/AirGuard) (Apache-2.0),
+  BTHome format from [bthome-ble](https://github.com/Bluetooth-Devices/bthome-ble) (MIT), MiBeacon format from
+  [xiaomi-ble](https://github.com/Bluetooth-Devices/xiaomi-ble) (Apache-2.0); 16-bit UUIDs from the Bluetooth SIG
+  assigned numbers. Only the formats were used, no code; the test packets for BTHome and MiBeacon come from
+  the tests of bthome-ble and xiaomi-ble.
 - **Start image:** phone icon from Material Icons "call" (Apache-2.0)
 
 Like ESP-SDR, Funkpetze is licensed under the **GNU General Public License, version 3 or later**

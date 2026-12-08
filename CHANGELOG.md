@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3 (08.12.2026)
+
+- Bluetooth device types: the list and the locate view show whether a device is a tracker (AirTag, Find My accessory, SmartTag, Google Find Hub, Tile, Chipolo), a sensor (BTHome v2) or a beacon (iBeacon, Eddystone); everything else is "unknown" when locating. Nothing is hidden, sorting and alarm colors are unchanged.
+
 ## 1.2 (06.12.2026)
 
 - Interface also in French, Italian and Spanish (translations not yet checked by native speakers).

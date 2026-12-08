@@ -93,6 +93,9 @@ extern uint8_t oxo_lang;
     X(S_BLE_COMPANY, "Firma %04X",           "Company %04X",       "Société %04X",       "Azienda %04X",       "Empresa %04X") \
     X(S_BLE_NOSCAN,  "Scan geht nicht",      "Scan failed",        "Scan impossible",    "Scansione fallita",  "Escaneo fallido") \
     X(S_BLE_NOBT,    "BT geht nicht",        "BT failed",          "BT indisponible",    "BT non attivo",      "BT no funciona") \
+    X(S_CAT_TRACKER, "Tracker",              "Tracker",            "Traceur",            "Tracker",            "Tracker") \
+    X(S_CAT_SENSOR,  "Sensor",               "Sensor",             "Capteur",            "Sensore",            "Sensor") \
+    X(S_CAT_BEACON,  "Beacon",               "Beacon",             "Balise",             "Beacon",             "Baliza") \
 
 #define OXO_STR_ENUM(id, ...) id,
 enum { OXO_STRINGS(OXO_STR_ENUM) S_COUNT };
