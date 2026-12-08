@@ -148,9 +148,9 @@ when the transmitter is behind you.
 | | |
 |---|---|
 | <img src="docs/funkpetze/12_wifi_list.png" alt="Wi-Fi list" width="360"> | <img src="docs/funkpetze/13_wifi_locate.png" alt="Wi-Fi locate" width="360"> |
-| Networks sorted by signal strength, with channel (`Ch6`). Up/down scrolls. | Center: select (up/down), center again: locate. |
+| Networks by signal strength, with channel (`Ch6`). | Center: select (up/down), center again: locate. |
 
-The list comes from a passive scan: Funkpetze listens for the beacons every router sends about ten times a
+Up/down scrolls the list. The list comes from a passive scan: Funkpetze listens for the beacons every router sends about ten times a
 second, 120 ms per channel, and transmits nothing itself. A full sweep over channels 1–13 takes about
 1.6 seconds; networks not heard for 15 seconds disappear. While locating, only the channel of the selected
 network is scanned, which gives about six readings per second. Unlike locating a peak in the spectrum, this
@@ -162,12 +162,13 @@ routers usually transmit stronger, so they tend to read too close. Warmer/colder
 | | |
 |---|---|
 | <img src="docs/funkpetze/14_lte_upload.png" alt="LTE upload" width="360"> | <img src="docs/funkpetze/15_lte_flight_mode.png" alt="LTE flight mode" width="360"> |
-| Phone uploading next to the Funkpetze (band 7, 2520–2540 MHz). | Same phone in flight mode; the yellow line still holds the earlier maximum. |
+| Phone uploading next to the Funkpetze (band 7). | Same phone in flight mode. |
 
 Two pages show the frequencies on which phones transmit: **LTE B1** (1920–1980 MHz) and **LTE B7**
 (2500–2570 MHz). A phone uploading data nearby appears as horizontal bars, in flight mode it disappears. This
 only works while the network uses one of these two bands; phones often transmit on 800–1800 MHz, which the ESP32
-cannot receive. **Silence here proves nothing**, and the device test leaves these pages out.
+cannot receive. **Silence here proves nothing**, and the device test leaves these pages out. (In the right
+picture the yellow line still holds the maximum from before.)
 
 ### Device test: "Does this device transmit?"
 
