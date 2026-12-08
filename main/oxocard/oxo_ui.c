@@ -77,6 +77,9 @@
  * 1.3: Bluetooth: Gerätekategorie (Tracker, Sensor, Beacon) klein rechts in der Liste und
  *      in der Peilzeile; unbekannte nur beim Peilen. Nichts wird ausgeblendet (oxo_ble_cat.c).
  *      Gerätetest: Hinweis "Stecker ziehen" entfernt, Ausschalten genügt.
+ * 1.3: Seite LTE B7 wird "2,5 GHz/B7" (2484-2570 MHz, Linie bei 2500): keine Lücke über dem
+ *      WLAN-Band (nRF24 bis 2525 MHz). Auswahlmodus: hoch/runter geht hinter dem letzten Kanal
+ *      frei weiter (2,4 GHz 5 MHz, sonst 1 MHz).
  * 1.3: Seiten LTE B1 und LTE B7 (Uplink 1920-1980 / 2500-2570 MHz): sendende Handys in der Nähe,
  *      nur Ansicht; Gerätetest prüft weiter nur DECT und 2,4 GHz und sagt das auf der Startseite.
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
@@ -129,9 +132,10 @@ typedef struct {
     const char *name;
     int lo_khz, hi_khz;   /* angezeigter Bereich */
     int nseg;             /* Abschnitte, gleich breit, je eigene Abstimmung */
-    unsigned seg_mhz[5];  /* Mitte je Abschnitt */
+    unsigned seg_mhz[6];  /* Mitte je Abschnitt */
     int caps;             /* Aufnahmen je Abschnitt und Bild */
     int split_khz;        /* 0 = gleich breite Abschnitte, sonst Grenze zwischen zweien */
+    int line_khz;         /* 0 = keine, sonst senkrechte Trennlinie bei dieser Frequenz */
 } view_t;
 
 static const view_t bands[] = {
@@ -141,19 +145,22 @@ static const view_t bands[] = {
      * Abstimmung lag er immer im Bild. 1882 MHz schiebt ihn unter 1877, 1902 über 1903.
      * Grenze bei 1892 MHz: so liegt jeder Punkt höchstens 10 MHz neben seiner Abstimmung
      * (bei ±11-12 MHz dämpft das Filter schon ~3 dB, gemessen) und Kanal 4 (1890,4) ganz links. */
-    {"DECT", 1879000, 1901000, 2, {1882, 1902}, 8, 1892000},
+    {"DECT", 1879000, 1901000, 2, {1882, 1902}, 8, 1892000, 0},
     /* ganzes ISM-Band 2400-2483,5 MHz: fünf Abschnitte zu 16,8 MHz, jeder Rand höchstens
      * 8,8 MHz von seiner Abstimmung entfernt (sauberer Filterbereich ~±11 MHz) */
-    {"2,4 GHz", 2400000, 2484000, 5, {2408, 2425, 2442, 2459, 2476}, 5, 0},
+    {"2,4 GHz", 2400000, 2484000, 5, {2408, 2425, 2442, 2459, 2476}, 5, 0, 0},
     /* Mobilfunk-Uplink (Handy sendet): B1 1920-1980 MHz, B7 2500-2570 MHz, je vier
      * Abschnitte. Nur zum Hinschauen und Peilen, nicht im Gerätetest (siehe T_VIEWS). B7 am Gerät
      * geprüft (Handy beim Hochladen, Gegenprobe Flugmodus), B1 noch nicht. B1 liegt wie DECT in der Umweg-Abstimmung: Der Störblock liegt bei
      * 2,2*LO-2281 ... 2,2*LO-2263 MHz, für LO >= 1928 also oberhalb des eigenen Abschnitts. */
-    {"LTE B1", 1920000, 1980000, 4, {1928, 1943, 1958, 1973}, 4, 0},
-    {"LTE B7", 2500000, 2570000, 4, {2509, 2526, 2544, 2561}, 4, 0},
+    {"LTE B1", 1920000, 1980000, 4, {1928, 1943, 1958, 1973}, 4, 0, 0},
+    /* 2,5 GHz: links der Linie 2484-2500 MHz oberhalb des WLAN-Bands (nRF24-Module senden bis
+     * 2525 MHz; Anleitungen empfehlen die Kanäle über 2483,5 MHz, um WLAN auszuweichen),
+     * rechts LTE B7 2500-2570 MHz. Fünf Abschnitte zu 17,2 MHz, Rand höchstens 8,6 MHz. */
+    {"2,5 GHz/B7", 2484000, 2570000, 5, {2493, 2510, 2527, 2544, 2562}, 4, 0, 2500000},
 };
 #define BAND_COUNT (int)(sizeof(bands) / sizeof(bands[0]))
-static bool is_wifi_view(const view_t *v) { return v->lo_khz >= 2400000 && v->hi_khz <= 2490000; }
+static bool is_wifi_view(const view_t *v) { return v->lo_khz >= 2400000 && v->hi_khz <= 2500000; }
 /* Erste Spalte von Abschnitt i (i = nseg: Bildbreite) */
 static int seg_x0(const view_t *v, int i) {
     if (v->split_khz && v->nseg == 2 && i == 1)
@@ -526,7 +533,14 @@ static int mode = MODE_SPECTRUM;
 static int mark_x = LCD_W / 2; /* Marker als Bildspalte */
 #define C_MARK RGB(255, 0, 255)
 
+/* Ansicht des Bildes, das der Zeichen-Task gerade malt: draw_spectrum setzt sie vor
+ * lcd_render_async. sel selbst kann dann schon auf der Bluetooth-Seite stehen
+ * (sel == BAND_COUNT, bands[sel] außerhalb der Tabelle). */
+static const view_t *rend_view;
+
 static void spectrum_row(uint16_t *row, int y, void *ctx) {
+    const view_t *lv = rend_view;
+    int line_x = lv->line_khz ? (int)((int64_t)(lv->line_khz - lv->lo_khz) * LCD_W / (lv->hi_khz - lv->lo_khz)) : -1;
     if (y < HEAD_H || y >= FOOT_Y) {
         fill(row, C_BAR);
         return;
@@ -542,6 +556,7 @@ static void spectrum_row(uint16_t *row, int y, void *ctx) {
         }
         if (h % 20 == 0)
             for (int x = LCD_W / 2 - 1; x <= LCD_W / 2; x++) row[x] = C_GRID;
+        if (line_x >= 0) row[line_x] = C_DIM; /* Trennlinie, z. B. 2500 MHz */
         if (mode == MODE_SELECT) {
             row[mark_x] = C_MARK;
             if (mark_x + 1 < LCD_W) row[mark_x + 1] = C_MARK;
@@ -550,7 +565,8 @@ static void spectrum_row(uint16_t *row, int y, void *ctx) {
     }
     if (y < WF_Y) {
         fill(row, C_BG);
-        const view_t *v = &bands[sel];
+        const view_t *v = lv;
+        if (line_x >= 0) row[line_x] = C_DIM;
         int lo = v->lo_khz, span = v->hi_khz - v->lo_khz;
         bool fine = span < 40000; /* schmale Ansicht: Striche alle 2 MHz, lang alle 10 */
         int step = fine ? 2000 : 10000, big = fine ? 10000 : 50000;
@@ -566,6 +582,7 @@ static void spectrum_row(uint16_t *row, int y, void *ctx) {
     }
     const uint8_t *line = waterfall[(wf_head + (y - WF_Y)) % WF_H];
     for (int x = 0; x < LCD_W; x++) row[x] = heat[line[x]];
+    if (line_x >= 0 && (y & 1)) row[line_x] = C_DIM; /* gestrichelt: keine Verwechslung mit einem Sender */
     if (mode == MODE_SELECT && (y & 3) == 0) row[mark_x] = C_MARK;
 }
 
@@ -590,7 +607,9 @@ static int ov_next;
 
 /* Anzeigename einer Ansicht: Dezimalzeichen je Sprache */
 static const char *vname(const view_t *v) {
-    return oxo_lang == L_EN && !strcmp(v->name, "2,4 GHz") ? "2.4 GHz" : v->name;
+    if (oxo_lang == L_EN && !strcmp(v->name, "2,4 GHz")) return "2.4 GHz";
+    if (oxo_lang == L_EN && !strcmp(v->name, "2,5 GHz/B7")) return "2.5 GHz/B7";
+    return v->name;
 }
 
 /* Sprache im Flash merken (NVS), damit sie den Neustart übersteht */
@@ -650,7 +669,17 @@ static void chan_step(int dir) { /* dir +1 = nächster Kanal zu höheren Frequen
         if (dir > 0 ? f > cur + 1 : f < cur - 1)
             if (best < 0 || (dir > 0 ? f < best_khz : f > best_khz)) best = n, best_khz = f;
     }
-    if (best < 0) return;
+    if (best < 0) { /* kein Kanal mehr in dieser Richtung (z. B. 2484-2500 MHz, LTE): frei weiter */
+        int step = is_wifi_view(v) ? 5000 : 1000, cw = col_width_khz(v);
+        int f = cur + dir * step;
+        if (f < v->lo_khz) f = v->lo_khz;
+        if (f > v->hi_khz - cw) f = v->hi_khz - cw;
+        int x = (int)((int64_t)(f - v->lo_khz) * LCD_W / (v->hi_khz - v->lo_khz));
+        if (x == mark_x && mark_chan < 0) return;
+        mark_chan = -1;
+        mark_x = x;
+        return;
+    }
     mark_chan = best;
     mark_chan_khz = best_khz;
     mark_x = (int)((int64_t)(best_khz - v->lo_khz) * LCD_W / (v->hi_khz - v->lo_khz));
@@ -666,6 +695,7 @@ static void wifi_names_label(char *out, size_t n) {
     const view_t *v = &bands[sel];
     if (!is_wifi_view(v)) return;
     int f = mark_chan >= 0 ? mark_chan_khz : col_khz(v, mark_x);
+    if (f > 2484000) return; /* oberhalb des WLAN-Bands (bis 2500 MHz im Bild): kein Netz */
     int ch = (f - 2412000 + 2500) / 5000 + 1; /* nächstgelegener Kanal */
     if (ch < 1) ch = 1;
     if (ch > 13) ch = 13;
@@ -776,6 +806,7 @@ static void draw_spectrum(void) {
         } else
             text(4, FOOT_Y + 2, 2, C_DIM, TR(S_QUIET));
     }
+    rend_view = b;
     lcd_render_async(spectrum_row, NULL, texts, ntext); /* zeichnet auf Kern 0, Messung läuft weiter */
 }
 

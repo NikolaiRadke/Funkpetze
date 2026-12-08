@@ -167,15 +167,15 @@ int main(void) {
     for (int round = 0; round < 3; round++)
         for (int i = 0; i < 5; i++) tune_rx(seg[i]);
     assert(calls == 1 && last == 2442);
-    tune_rx(2400); tune_rx(2500);
+    tune_rx(2400); tune_rx(2484);
     assert(calls == 1);
     tune_rx(2399);
     assert(calls == 2 && last == 2399);
     tune_rx(2601);
     assert(calls == 3 && last == 2601);
-    /* LTE B7: alle vier Abschnitte teilen die Kalibrierung bei 2535 MHz */
-    { static const unsigned b7[] = {2509, 2526, 2544, 2561};
-      for (int i = 0; i < 4; i++) tune_rx(b7[i]); }
+    /* Seite 2,5 GHz: alle fünf Abschnitte teilen die Kalibrierung bei 2535 MHz */
+    { static const unsigned b7[] = {2493, 2510, 2527, 2544, 2562};
+      for (int i = 0; i < 5; i++) tune_rx(b7[i]); }
     assert(calls == 4 && last == 2535);
     /* DECT: jeder Wechsel fragt den Speicher, die gleiche Frequenz nicht */
     calls = 0;

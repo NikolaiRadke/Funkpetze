@@ -22,7 +22,7 @@ interface on top, so everything runs on the Oxocard itself, without a PC.
 | **Bluetooth** | List of BLE devices, with an alarm for trackers that are separated from their owner (AirTag & co.) |
 | **Bluetooth locate** | Distance level and "warmer/colder" for one device |
 | **Wi-Fi** | Networks nearby with channel and signal; locate one network the same way |
-| **Mobile phones** | Shows phones transmitting nearby on LTE bands 1 and 7 (view only) |
+| **Mobile phones** | Shows phones transmitting nearby on LTE bands 1 and 7 (view only); the band 7 page also covers 2484–2500 MHz above Wi-Fi |
 | **Device test** | Switch a device on, off and on again: Funkpetze tells you whether it transmits |
 
 The interface is available in English, German, French, Italian and Spanish.
@@ -157,15 +157,17 @@ network is scanned, which gives about six readings per second. Unlike locating a
 follows exactly one router, no matter who else uses the channel. The distance levels are the Bluetooth ones;
 routers usually transmit stronger, so they tend to read too close. Warmer/colder is not affected.
 
-### Mobile phones: LTE B1 and B7
+### Mobile phones: LTE B1 and 2.5 GHz/B7
 
 | | |
 |---|---|
 | <img src="docs/funkpetze/14_lte_upload.png" alt="LTE upload" width="360"> | <img src="docs/funkpetze/15_lte_flight_mode.png" alt="LTE flight mode" width="360"> |
 | Phone uploading next to the Funkpetze (band 7). | Same phone in flight mode. |
 
-Two pages show the frequencies on which phones transmit: **LTE B1** (1920–1980 MHz) and **LTE B7**
-(2500–2570 MHz). A phone uploading data nearby appears as horizontal bars, in flight mode it disappears. This
+Two pages show the frequencies on which phones transmit: **LTE B1** (1920–1980 MHz) and **2.5 GHz/B7**
+(LTE B7, 2500–2570 MHz, right of the dashed line). Left of the line, the same page shows 2484–2500 MHz, between
+Wi-Fi and LTE: hobby radio modules such as the nRF24L01 can transmit up to 2525 MHz, and some guides recommend
+these channels to stay clear of Wi-Fi. A phone uploading data nearby appears as horizontal bars, in flight mode it disappears. This
 only works while the network uses one of these two bands; phones often transmit on 800–1800 MHz, which the ESP32
 cannot receive. **Silence here proves nothing**, and the device test leaves these pages out. (In the right
 picture the yellow line still holds the maximum from before.)
