@@ -1301,14 +1301,15 @@ static void draw_ble(void) {
                 if (lcd_text_width(since, 1) > cw) cw = lcd_text_width(since, 1);
             }
             room = LCD_W - 8 - cw - 7 - 64;
-            snprintf(nm, sizeof(nm), "%s", l);
-            for (int k = strlen(nm); k > 0 && lcd_text_width(nm, 2) > room;) {
-                nm[--k] = 0;
-                while (k > 0 && ((uint8_t)nm[k - 1] & 0xC0) == 0x80) nm[--k] = 0; /* kein halbes Umlaut-Zeichen */
-                if (k > 0 && ((uint8_t)nm[k - 1] & 0xC0) == 0xC0) nm[--k] = 0;
-            }
-            l = nm;
         }
+        /* Namen kürzen, bis er neben die Kategorie bzw. vor den Rollbalken passt */
+        snprintf(nm, sizeof(nm), "%s", l);
+        for (int k = strlen(nm); k > 0 && lcd_text_width(nm, 2) > room;) {
+            nm[--k] = 0;
+            while (k > 0 && ((uint8_t)nm[k - 1] & 0xC0) == 0x80) nm[--k] = 0; /* kein halbes Umlaut-Zeichen */
+            if (k > 0 && ((uint8_t)nm[k - 1] & 0xC0) == 0xC0) nm[--k] = 0;
+        }
+        l = nm;
         char run[40];
         if (ble_mode == BLE_SELECT && ble_first + r == idx) { /* angewählt: ganzer Name als Laufschrift */
             marquee(run, sizeof(run), full, room / lcd_text_width("M", 2), sel_start(d->addr));
