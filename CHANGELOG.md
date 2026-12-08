@@ -2,6 +2,7 @@
 
 ## 1.3 (08.12.2026)
 
+- New pages LTE B1 and LTE B7: the uplink of the 2100 and 2600 MHz mobile bands shows phones that transmit nearby (view only, not part of the device test, which now says what it covers).
 - Bluetooth device types: the list and the locate view show whether a device is a tracker (AirTag, Find My accessory, SmartTag, Google Find Hub, Tile, Chipolo), a sensor (BTHome v2) or a beacon (iBeacon, Eddystone); everything else is "unknown" when locating. Nothing is hidden, sorting and alarm colors are unchanged.
 - Device test: the hint "pull the plug" is gone; switching off is enough (for standby see the README tip).
 

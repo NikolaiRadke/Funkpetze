@@ -77,6 +77,8 @@
  * 1.3: Bluetooth: Gerätekategorie (Tracker, Sensor, Beacon) klein rechts in der Liste und
  *      in der Peilzeile; unbekannte nur beim Peilen. Nichts wird ausgeblendet (oxo_ble_cat.c).
  *      Gerätetest: Hinweis "Stecker ziehen" entfernt, Ausschalten genügt.
+ * 1.3: Seiten LTE B1 und LTE B7 (Uplink 1920-1980 / 2500-2570 MHz): sendende Handys in der Nähe,
+ *      nur Ansicht; Gerätetest prüft weiter nur DECT und 2,4 GHz und sagt das auf der Startseite.
  * 2.5: Speicher optimiert (WLAN-/BLE-Puffer, FFT bis 1024), sonst wie BLE-Test.
  * BLE-Test: dritte Seite "Bluetooth" (links/rechts hinter 2,4 GHz). Dort ruht das SDR,
  * stattdessen läuft ein passiver BLE-Scan über den Bluetooth-Empfänger des ESP32.
@@ -143,9 +145,15 @@ static const view_t bands[] = {
     /* ganzes ISM-Band 2400-2483,5 MHz: fünf Abschnitte zu 16,8 MHz, jeder Rand höchstens
      * 8,8 MHz von seiner Abstimmung entfernt (sauberer Filterbereich ~±11 MHz) */
     {"2,4 GHz", 2400000, 2484000, 5, {2408, 2425, 2442, 2459, 2476}, 5, 0},
+    /* Mobilfunk-Uplink (Handy sendet): B1 1920-1980 MHz, B7 2500-2570 MHz, je vier
+     * Abschnitte. Nur zum Hinschauen und Peilen, nicht im Gerätetest (siehe T_VIEWS). B7 am Gerät
+     * geprüft (Handy beim Hochladen, Gegenprobe Flugmodus), B1 noch nicht. B1 liegt wie DECT in der Umweg-Abstimmung: Der Störblock liegt bei
+     * 2,2*LO-2281 ... 2,2*LO-2263 MHz, für LO >= 1928 also oberhalb des eigenen Abschnitts. */
+    {"LTE B1", 1920000, 1980000, 4, {1928, 1943, 1958, 1973}, 4, 0},
+    {"LTE B7", 2500000, 2570000, 4, {2509, 2526, 2544, 2561}, 4, 0},
 };
 #define BAND_COUNT (int)(sizeof(bands) / sizeof(bands[0]))
-static bool is_wifi_view(const view_t *v) { return v->lo_khz >= 2400000; }
+static bool is_wifi_view(const view_t *v) { return v->lo_khz >= 2400000 && v->hi_khz <= 2490000; }
 /* Erste Spalte von Abschnitt i (i = nseg: Bildbreite) */
 static int seg_x0(const view_t *v, int i) {
     if (v->split_khz && v->nseg == 2 && i == 1)
@@ -1473,13 +1481,17 @@ enum { T_IDLE, T_ON1, T_ASK_OFF, T_OFF, T_ASK_ON, T_ON2, T_RESULT };
 #define T_STEP     3  /* Fensterabstand in Spalten (2,4 GHz ~1 MHz) */
 #define T_NWIN     80
 #define T_FINDS    5
+/* Der Gerätetest prüft nur die ersten beiden Ansichten (DECT, 2,4 GHz). LTE bleibt draußen:
+ * Ein Handy sendet in 1-ms-Häppchen, die kurzen Mitschnitte treffen sie zu selten für eine
+ * sichere Ja/Nein-Aussage (am Gerät: deutlich im Spektrum, im Test "kein Unterschied"). */
+#define T_VIEWS    2
 static int t_state = T_IDLE;
 static int64_t t_start_us, t_new_us; /* Beginn, letzter neuer Höchstwert */
 static int t_len_s;                  /* Dauer jeder Messung (aus der ersten) */
 static int t_view;                   /* abwechselnd gemessene Ansicht */
-static uint8_t t_max[3][BAND_COUNT][LCD_W];   /* [an/aus/an][Ansicht][Spalte], 0,5 dB über Grund */
-static uint16_t t_whits[3][BAND_COUNT][T_NWIN]; /* belegte Stichproben je Fenster */
-static uint16_t t_frames[3][BAND_COUNT];
+static uint8_t t_max[3][T_VIEWS][LCD_W];   /* [an/aus/an][Ansicht][Spalte], 0,5 dB über Grund */
+static uint16_t t_whits[3][T_VIEWS][T_NWIN]; /* belegte Stichproben je Fenster */
+static uint16_t t_frames[3][T_VIEWS];
 typedef struct { int view, khz, excess; } t_find_t; /* excess: z-Wert x10 */
 static t_find_t t_find[T_FINDS];
 static int t_nfind, t_diag_z;
@@ -1513,9 +1525,9 @@ static float t_z(int ha, int na, int hb, int nb) { /* z-Wert: Anteil a größer 
 }
 
 static void t_analyze(void) {
-    static int16_t zs[BAND_COUNT][T_NWIN];
+    static int16_t zs[T_VIEWS][T_NWIN];
     t_diag_z = 0;
-    for (int v = 0; v < BAND_COUNT; v++)
+    for (int v = 0; v < T_VIEWS; v++)
         for (int i = 0; i < t_nwin(v); i++) {
             int n0 = t_frames[0][v], n1 = t_frames[1][v], n2 = t_frames[2][v];
             float za = t_z(t_whits[0][v][i], n0, t_whits[1][v][i], n1);
@@ -1527,7 +1539,7 @@ static void t_analyze(void) {
     /* Die deutlichsten Funde; Nachbarfenster desselben Signals überspringen */
     for (t_nfind = 0; t_nfind < T_FINDS; t_nfind++) {
         int bv = 0, bi = 0, bz = 0;
-        for (int v = 0; v < BAND_COUNT; v++)
+        for (int v = 0; v < T_VIEWS; v++)
             for (int i = 0; i < t_nwin(v); i++)
                 if (zs[v][i] > bz) bz = zs[v][i], bv = v, bi = i;
         if (!bz) break;
@@ -1563,7 +1575,7 @@ static void t_ingest(int p, int v, int f) {
 
 static void t_measure_step(void) {
     int p = t_phase(), v = t_view;
-    t_view = (t_view + 1) % BAND_COUNT;
+    t_view = (t_view + 1) % T_VIEWS;
     if (!measure_view(&bands[v])) return;
     t_ingest(p, v, median_cols());
     /* Genug gemessen? */
@@ -1592,6 +1604,7 @@ static void draw_test(void) {
         text_center(96, 2, C_TEXT, TR(S_T_PLACE_3));
         text_center(140, 2, C_ACCENT, TR(S_T_ON_1));
         text_center(168, 2, C_ACCENT, TR(S_T_ON_2));
+        text_center(196, 1, C_DIM, TR(S_T_BANDS)); /* was der Test abdeckt: kein Mobilfunk */
         foot = TR(S_T_MEASURE);
         break;
     case T_ON1:
@@ -1628,7 +1641,7 @@ static void draw_test(void) {
             /* Nur das Band mit dem deutlichsten Unterschied: Frequenzen sind im Nahbereich
              * unzuverlässig (ein starker Sender erzeugt Spiegelbilder, auch im DECT-Bild).
              * Das andere Band nur, wenn es dort fast genauso deutlich war (mind. 3/4). */
-            static const int hint[BAND_COUNT][2] = {{S_T_HINT_D1, S_T_HINT_D2}, {S_T_HINT_W1, S_T_HINT_W2}};
+            static const int hint[T_VIEWS][2] = {{S_T_HINT_D1, S_T_HINT_D2}, {S_T_HINT_W1, S_T_HINT_W2}};
             int bv = t_find[0].view, be = t_find[0].excess, other = -1;
             for (int i = 1; i < t_nfind; i++)
                 if (t_find[i].view != bv && t_find[i].excess >= be * 3 / 4) other = t_find[i].view;

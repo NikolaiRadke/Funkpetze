@@ -218,6 +218,8 @@ static void tune_rx(unsigned mhz) {
      * den verbleibenden Gleichanteil zieht die Oberfläche je FFT-Block ab. (Den Versatz, den
      * Bluetooth hinterlässt, beseitigt oxo_radio_after_bt beim Verlassen der Bluetooth-Seite.) */
     if (mhz >= 2400 && mhz <= 2500) cal_mhz = 2442;
+    /* LTE B7 (2500-2570 MHz, direkte Abstimmung wie 2,4 GHz): eine gemeinsame Kalibrierung */
+    else if (mhz > 2500 && mhz <= 2580) cal_mhz = 2535;
 #endif
     if (calibrated_mhz != cal_mhz || rx_recalibration_stale()) {
 #if CONFIG_ESP_SDR_OXOCARD

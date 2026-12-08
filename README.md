@@ -22,6 +22,7 @@ interface on top, so everything runs on the Oxocard itself, without a PC.
 | **Bluetooth** | List of BLE devices, with an alarm for trackers that are separated from their owner (AirTag & co.) |
 | **Bluetooth locate** | Distance level and "warmer/colder" for one device |
 | **Wi-Fi** | Networks nearby with channel and signal; locate one network the same way |
+| **Mobile phones** | Shows phones transmitting nearby on LTE bands 1 and 7 (view only) |
 | **Device test** | Switch a device on, off and on again: Funkpetze tells you whether it transmits |
 
 The interface is available in English, German, French, Italian and Spanish.
@@ -156,6 +157,13 @@ network is scanned, which gives about six readings per second. Unlike locating a
 follows exactly one router, no matter who else uses the channel. The distance levels are the Bluetooth ones;
 routers usually transmit stronger, so they tend to read too close. Warmer/colder is not affected.
 
+### Mobile phones: LTE B1 and B7
+
+Two pages show the frequencies on which phones transmit: **LTE B1** (1920–1980 MHz) and **LTE B7**
+(2500–2570 MHz). A phone uploading data nearby appears as horizontal bars, in flight mode it disappears. This
+only works while the network uses one of these two bands; phones often transmit on 800–1800 MHz, which the ESP32
+cannot receive. **Silence here proves nothing**, and the device test leaves these pages out.
+
 ### Device test: "Does this device transmit?"
 
 | | | |
@@ -165,7 +173,8 @@ routers usually transmit stronger, so they tend to read too close. Warmer/colder
 1. Place the Funkpetze **right next to** the device (within 30 cm) and switch the device on. Center.
 2. Funkpetze measures and tells you when it has enough data. Switch the device **off**. Center.
 3. Switch it **on** again, wait until it is running, center.
-4. Result: **TRANSMITS if ON** with the band (DECT or 2.4 GHz), or **no difference**.
+4. Result: **TRANSMITS if ON** with the band (DECT or 2.4 GHz), or **no difference**. The test covers DECT, Wi-Fi
+   and Bluetooth, not mobile phones (see above).
 
 Each measurement takes at least 10 seconds; the first one extends itself up to 30 seconds if the device only
 transmits now and then. Funkpetze only reports a finding if the signal follows your switching in all three
@@ -180,8 +189,9 @@ Tips:
 
 ## Limits
 
-- **Frequency range:** about 1.84–2.65 GHz. 5 GHz Wi-Fi, LTE/5G and sub-GHz radio (433/868 MHz) are out of
-  reach of the ESP32.
+- **Frequency range:** about 1.84–2.65 GHz. 5 GHz Wi-Fi, sub-GHz radio (433/868 MHz) and most mobile bands
+  (GSM, LTE/5G at 700–1800 MHz and 3.6 GHz) are out of reach of the ESP32; of the mobile bands only the
+  phone side of bands 1 and 7 is visible.
 - **Sampling:** the ESP32 listens in short snapshots, only a small fraction of the time per channel. Devices
   that transmit rarely and briefly can be missed.
 - **Strong signals nearby** produce ghost images at other frequencies of the same band, and even in the DECT

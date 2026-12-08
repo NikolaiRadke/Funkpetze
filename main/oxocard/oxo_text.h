@@ -60,6 +60,7 @@ extern uint8_t oxo_lang;
     X(S_T_ON_1,      "Gerät EIN-",           "Switch the",         "Allumez",            "Accendi",            "Encienda el") \
     X(S_T_ON_2,      "schalten.",            "device ON.",         "l'appareil.",        "l'apparecchio.",     "aparato.") \
     X(S_T_MEASURE,   "Mitte: messen",        "Center: measure",    "Centre: mesurer",    "Centro: misura",     "Centro: medir") \
+    X(S_T_BANDS,     "prüft DECT, WLAN, Bluetooth", "tests DECT, Wi-Fi, Bluetooth", "teste DECT, Wi-Fi, Bluetooth", "prova DECT, Wi-Fi, Bluetooth", "prueba DECT, Wi-Fi, Bluetooth") \
     X(S_T_STEP1,     "1/3  Gerät EIN",       "1/3  device ON",     "1/3  allumé",        "1/3  acceso",        "1/3  encendido") \
     X(S_T_STEP2,     "2/3  Gerät AUS",       "2/3  device OFF",    "2/3  éteint",        "2/3  spento",        "2/3  apagado") \
     X(S_T_STEP3,     "3/3  Gerät EIN",       "3/3  device ON",     "3/3  allumé",        "3/3  acceso",        "3/3  encendido") \

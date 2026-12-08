@@ -171,8 +171,12 @@ int main(void) {
     assert(calls == 1);
     tune_rx(2399);
     assert(calls == 2 && last == 2399);
-    tune_rx(2501);
-    assert(calls == 3 && last == 2501);
+    tune_rx(2601);
+    assert(calls == 3 && last == 2601);
+    /* LTE B7: alle vier Abschnitte teilen die Kalibrierung bei 2535 MHz */
+    { static const unsigned b7[] = {2509, 2526, 2544, 2561};
+      for (int i = 0; i < 4; i++) tune_rx(b7[i]); }
+    assert(calls == 4 && last == 2535);
     /* DECT: jeder Wechsel fragt den Speicher, die gleiche Frequenz nicht */
     calls = 0;
     tune_rx(1882); tune_rx(1882);
