@@ -1417,7 +1417,7 @@ static void draw_locate(const char *title, bool found, uint32_t age, int rssi, u
             text(62, BLE_TREND_Y, 2, ble_trend > 0 ? RGB(255, 90, 40) : RGB(90, 160, 255), ble_trend > 0 ? TR(S_WARMER) : TR(S_COLDER));
         else
             text_center(BLE_TREND_Y, 2, C_TEXT, TR(S_STEADY));
-        if (note) { /* z. B. "empfangen seit 14 min" */
+        if (note) { /* z. B. "da seit 14 min"; höchstens 16 Zeichen, sonst Laufschrift */
             if (marquee(line, sizeof(line), note, fit, name_t0)) text(4, 188, 2, C_TEXT, line);
             else text_center(188, 2, C_TEXT, line);
         }
