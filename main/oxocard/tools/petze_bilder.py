@@ -26,9 +26,9 @@ MAIN = OXO.parent
 DOCS = MAIN.parent / 'docs' / 'funkpetze'
 LANGS = ['de', 'en', 'fr', 'it', 'es']
 # Kachel (Spalte, Zeile) in 00_overview.png: 480er Kacheln im Abstand 490
-OVERVIEW = {'07_bluetooth_list': (2, 1), '08_bluetooth_locate': (3, 1),
+OVERVIEW = {'01_start': (0, 0), '02_info': (1, 0), '07_bluetooth_list': (2, 1), '08_bluetooth_locate': (3, 1),
             '09_device_test_start': (0, 2), '10_device_test_switch_off': (1, 2),
-            '11_device_test_result': (2, 2)}
+            '11_device_test_result': (2, 2), '13_wifi_locate': (3, 2)}
 STUBS = ['nvs.h', 'esp_heap_caps.h', 'dsps_fft2r.h', 'driver/gpio.h', 'esp_timer.h',
          'freertos/FreeRTOS.h', 'freertos/queue.h', 'freertos/task.h', 'freertos/semphr.h',
          'sdkconfig.h']
@@ -49,7 +49,7 @@ def build(tmp):
     subprocess.run([cc, '-std=gnu11', '-w', '-I' + str(tmp / 'stub'), '-I' + str(tmp), '-I' + str(HERE / 'bildschirm'),
                     '-I' + str(OXO), '-I' + str(MAIN / 'common'), '-I' + str(MAIN),
                     str(HERE / 'bildschirm' / 'szenen.c'), str(HERE / 'bildschirm' / 'sim.c'),
-                    str(OXO / 'oxo_text.c'), str(OXO / 'oxo_oui.c'), '-o', str(exe), '-lm'], check=True)
+                    str(OXO / 'oxo_text.c'), str(OXO / 'oxo_oui.c'), str(OXO / 'oxo_ble_cat.c'), '-o', str(exe), '-lm'], check=True)
     return exe
 
 

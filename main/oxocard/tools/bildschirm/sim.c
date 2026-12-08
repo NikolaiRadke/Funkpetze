@@ -47,8 +47,10 @@ const char *ble_status(void) { return NULL; }
 bool ble_scan_start(void) { return true; } void ble_scan_stop(void) {} void ble_shutdown(void) {}
 uint32_t ble_scan_responses(void) { return 0; }
 void wifi_list_begin(void) {} void wifi_list_end(void) {} void wifi_list_poll(void) {}
-int wifi_snapshot(wifi_net_t *o, int m) { (void)o; (void)m; return 0; }
-bool wifi_get(const uint8_t b[6], wifi_net_t *o) { (void)b; (void)o; return false; }
+/* WLAN-Daten setzt das Szenario */
+wifi_net_t sim_wifi[32]; int sim_wifi_n;
+int wifi_snapshot(wifi_net_t *o, int m) { int n = sim_wifi_n < m ? sim_wifi_n : m; memcpy(o, sim_wifi, n * sizeof(*o)); return n; }
+bool wifi_get(const uint8_t b[6], wifi_net_t *o) { for (int i = 0; i < sim_wifi_n; i++) if (!memcmp(sim_wifi[i].bssid, b, 6)) { *o = sim_wifi[i]; return true; } return false; }
 void wifi_list_focus(uint8_t c) { (void)c; } int64_t wifi_last_full_us(void) { return 0; }
 int wifi_channel_info(int c, int64_t a, wifi_net_t *b) { (void)c; (void)a; (void)b; return 0; }
 void oxo_radio_tune(unsigned m) { (void)m; } void oxo_radio_gain(unsigned c) { (void)c; }
@@ -74,4 +76,6 @@ esp_err_t nvs_get_u8(nvs_handle_t h, const char *k, uint8_t *v) { (void)h; (void
 esp_err_t nvs_set_u8(nvs_handle_t h, const char *k, uint8_t v) { (void)h; (void)k; (void)v; return 1; }
 esp_err_t nvs_commit(nvs_handle_t h) { (void)h; return 0; } void nvs_close(nvs_handle_t h) { (void)h; }
 esp_err_t gpio_config(const gpio_config_t *c) { (void)c; return 0; } int gpio_get_level(int p) { (void)p; return 1; }
-size_t heap_caps_get_free_size(uint32_t c) { (void)c; return 61440; } size_t heap_caps_get_total_size(uint32_t c) { (void)c; return 200000; }
+/* Speicher wie am Gerät gemeldet (Dez. 2026): 78 kB intern, 1,9 MB PSRAM frei */
+size_t heap_caps_get_free_size(uint32_t c) { return c == MALLOC_CAP_SPIRAM ? 1950 * 1024 : 78 * 1024; }
+size_t heap_caps_get_total_size(uint32_t c) { return c == MALLOC_CAP_SPIRAM ? 2048 * 1024 : 300 * 1024; }
