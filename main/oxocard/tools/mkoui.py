@@ -27,6 +27,8 @@ def table(text, name):
     for m in ROW.finditer(body):
         key = [int(x, 16) for x in m.group(1).split(',') if x.strip()]
         full = m.group(3).encode().decode('unicode_escape').encode('latin-1').decode('utf-8', 'replace')
+        if full.startswith('Officially Xerox'):  # Wiresharks Anmerkung zu 00:00:00, die IEEE nennt Xerox
+            full = 'Xerox Corporation'
         out.append((key, full))
     return out
 

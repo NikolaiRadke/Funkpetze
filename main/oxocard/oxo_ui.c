@@ -77,6 +77,7 @@
  * 1.3: Bluetooth: Gerätekategorie (Tracker, Sensor, Beacon) klein rechts in der Liste und
  *      in der Peilzeile; unbekannte nur beim Peilen. Nichts wird ausgeblendet (oxo_ble_cat.c).
  *      Gerätetest: Hinweis "Stecker ziehen" entfernt, Ausschalten genügt.
+ * 1.3: Spektrum-Peilung auf 2,4 GHz nennt das stärkste Netz auf dem Kanal und seinen Hersteller.
  * 1.3: Gerätetest prüft zusätzlich 2484-2500 MHz über dem WLAN-Band (ein Abschnitt, ohne LTE).
  * 1.3: Seite LTE B7 wird "2,5 GHz/B7" (2484-2570 MHz, Linie bei 2500): keine Lücke über dem
  *      WLAN-Band (nRF24 bis 2525 MHz). Auswahlmodus: hoch/runter geht hinter dem letzten Kanal
@@ -693,17 +694,21 @@ static void chan_step(int dir) { /* dir +1 = nächster Kanal zu höheren Frequen
  * Spektrum steht so lange); Namen älter als 5 min werden nicht mehr gezeigt. */
 #define WIFI_NAMES_MAX_AGE 300000000LL
 static bool wifi_names_pending, wifi_names_scanning;
+/* Stärkstes WLAN auf dem Kanal bei f (kHz) aus dem letzten Scan; Rückgabe: Anzahl Netze */
+static int wifi_best_at(int f, wifi_net_t *best) {
+    if (f < 2400000 || f > 2484000) return 0; /* außerhalb des WLAN-Bands: kein Netz */
+    int ch = (f - 2412000 + 2500) / 5000 + 1; /* nächstgelegener Kanal */
+    if (ch < 1) ch = 1;
+    if (ch > 13) ch = 13;
+    return wifi_channel_info(ch, WIFI_NAMES_MAX_AGE, best);
+}
+
 static void wifi_names_label(char *out, size_t n) {
     out[0] = 0;
     const view_t *v = &bands[sel];
     if (!is_wifi_view(v)) return;
-    int f = mark_chan >= 0 ? mark_chan_khz : col_khz(v, mark_x);
-    if (f > 2484000) return; /* oberhalb des WLAN-Bands (bis 2500 MHz im Bild): kein Netz */
-    int ch = (f - 2412000 + 2500) / 5000 + 1; /* nächstgelegener Kanal */
-    if (ch < 1) ch = 1;
-    if (ch > 13) ch = 13;
     wifi_net_t best;
-    int cnt = wifi_channel_info(ch, WIFI_NAMES_MAX_AGE, &best);
+    int cnt = wifi_best_at(mark_chan >= 0 ? mark_chan_khz : col_khz(v, mark_x), &best);
     if (!cnt) return;
     char name[34];
     snprintf(name, sizeof(name), "%s", best.ssid[0] ? best.ssid : TR(S_HIDDEN));
@@ -821,6 +826,8 @@ static int lock_khz;          /* Peilfrequenz */
 static unsigned lock_tune;    /* 0 = wie Band, sonst eigene Abstimmung (MHz) */
 static int lock_k;            /* Bin der Peilfrequenz in der Peil-Abstimmung */
 static band_t lock_band;      /* Band für die Peil-Abstimmung (40 MS/s) */
+static char lock_info[64];    /* 2,4 GHz: stärkstes Netz auf dem Kanal und Hersteller, sonst leer */
+static int64_t lock_info_t0;  /* Beginn des Laufschrift-Zyklus */
 
 static void lock_start(void) {
     const view_t *v = &bands[sel];
@@ -834,8 +841,22 @@ static void lock_start(void) {
     }
     lock_band = (band_t){v->name, "", lock_tune, 1};
     lock_k = NFFT / 2 + (lock_khz - (int)lock_tune * 1000) * NFFT / 40000;
+    /* Was der letzte WLAN-Scan auf diesem Kanal kennt: das stärkste Netz (wie im Auswahlmodus)
+     * und sein Hersteller. Die Peilung selbst misst weiter alles, was dort funkt. */
+    lock_info[0] = 0;
+    wifi_net_t best;
+    int cnt = is_wifi_view(v) ? wifi_best_at(lock_khz, &best) : 0;
+    if (cnt) {
+        /* Große Schrift; was nicht in die Zeile passt, läuft (draw_lock) */
+        const char *mk = oui_vendor(best.bssid);
+        char more[16] = "";
+        if (cnt > 1) snprintf(more, sizeof(more), " +%d", cnt - 1);
+        snprintf(lock_info, sizeof(lock_info), "%.32s%s%s%s", best.ssid[0] ? best.ssid : TR(S_HIDDEN), more,
+                 mk ? " " : "", mk ? mk : "");
+        lock_info_t0 = esp_timer_get_time();
+    }
 }
-#define LOCK_BAR_Y 120
+#define LOCK_BAR_Y (lock_info[0] ? 134 : 120) /* mit Netzzeile tiefer */
 #define LOCK_BAR_H 44
 #define LOCK_FULL_DB 50
 
@@ -874,11 +895,31 @@ static void draw_lock(void) {
     snprintf(s, sizeof(s), TR(S_GAIN), gain);
     text_right(LCD_W - 4, 2, 2, C_TEXT, s);
     fmt_mhz(s, sizeof(s), lock_khz);
-    text_center(40, 2, C_MARK, s);
+    text_center(lock_info[0] ? 30 : 40, 2, C_MARK, s);
+    if (lock_info[0]) { /* Netz auf dem Kanal und Hersteller; zu lang: Laufschrift */
+        const char *p = lock_info;
+        int n = 0, fit = (LCD_W - 8) / (lcd_text_width("M", 2));
+        for (const char *q = p; *q; q++) n += ((uint8_t)*q & 0xC0) != 0x80; /* Zeichen, nicht Bytes */
+        if (n <= fit)
+            text_center(56, 2, C_TEXT, p);
+        else {
+            /* 1,5 s stehen, dann alle 0,25 s ein Zeichen weiter, am Ende 1,5 s stehen, von vorn */
+            int steps = n - fit, ms = (int)((esp_timer_get_time() - lock_info_t0) / 1000) % (3000 + steps * 250);
+            int off = ms < 1500 ? 0 : ms < 1500 + steps * 250 ? (ms - 1500) / 250 : steps;
+            for (int k = 0; k < off && *p; k++)
+                do p++; while (((uint8_t)*p & 0xC0) == 0x80);
+            char w[40]; /* wie lcd_text_t.text */
+            int b = 0;
+            for (int k = 0; k < fit && p[b] && b < (int)sizeof(w) - 4; k++)
+                do w[b] = p[b], b++; while (((uint8_t)p[b] & 0xC0) == 0x80);
+            w[b] = 0;
+            text(4, 56, 2, C_TEXT, w);
+        }
+    }
     snprintf(s, sizeof(s), "%+d dB", lock_show / 2);
-    text_center(70, 3, level_color(lock_show / 2), s);
+    text_center(lock_info[0] ? 82 : 70, 3, level_color(lock_show / 2), s);
     snprintf(s, sizeof(s), "max %+d", lock_max / 2);
-    text_center(175, 2, C_DIM, s);
+    text_center(lock_info[0] ? 184 : 175, 2, C_DIM, s);
     text(4, FOOT_Y + 2, 2, C_DIM, TR(S_BACK));
     lcd_render_async(lock_row, NULL, texts, ntext);
 }
