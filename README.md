@@ -159,6 +159,11 @@ routers usually transmit stronger, so they tend to read too close. Warmer/colder
 
 ### Mobile phones: LTE B1 and B7
 
+| | |
+|---|---|
+| ![LTE upload](docs/funkpetze/14_lte_upload.png) | ![LTE flight mode](docs/funkpetze/15_lte_flight_mode.png) |
+| Phone uploading next to the Funkpetze (band 7, 2520–2540 MHz). | Same phone in flight mode; the yellow line still holds the earlier maximum. |
+
 Two pages show the frequencies on which phones transmit: **LTE B1** (1920–1980 MHz) and **LTE B7**
 (2500–2570 MHz). A phone uploading data nearby appears as horizontal bars, in flight mode it disappears. This
 only works while the network uses one of these two bands; phones often transmit on 800–1800 MHz, which the ESP32
