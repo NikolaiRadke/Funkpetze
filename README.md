@@ -221,9 +221,10 @@ The original ESP-SDR documentation is in [docs/ESP-SDR-README.md](docs/ESP-SDR-R
 
 ### Adding a language
 
-Add a column to every line in `main/oxocard/oxo_text.h`, extend the table in `oxo_text.c` and add the
-language to `LANGS`. One line holds 17 characters in normal text and 8 in large text. The font contains ASCII,
-äöüÄÖÜß and °; other characters (é, ñ …) must first be added with `main/oxocard/mkfont.py` and `mkfont2.py`.
+Add a column to every line in `main/oxocard/oxo_text.h`, add the language to the `enum` there and extend
+`OXO_STR_ROW` in `oxo_text.c`. One line holds 17 characters in normal text and 8 in large text. The font
+contains ASCII, äöüÄÖÜß°, the accented letters of French, Italian and Spanish and ¡¿; other characters must
+first be added to `EXTRA` in `main/oxocard/mkfont.py` and `mkfont2.py`.
 
 
 ## 💙 Support Funkpetze

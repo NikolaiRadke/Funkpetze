@@ -61,6 +61,8 @@
  *      weitermisst; SPI-Übertragung und Mitschnitt schließen sich gegenseitig aus.
  * 1.1: Beim Verlassen der Bluetooth-Seite Bluetooth ganz aus und WLAN-Treiber neu: beseitigt
  *      den Gleichspannungsversatz (Hügel an den Abschnittsmitten), den es seit 2.6 gab.
+ * 1.2: Sprachen Französisch, Italienisch, Spanisch; Schrift um deren Akzente und ¡¿ erweitert
+ *      (Großbuchstaben mit Akzent etwas kleiner, damit der Akzent in die Zelle passt).
  * 1.2: 2,4 GHz, Auswahlmodus: Name des stärksten WLANs auf dem Kanal an der Markierung
  *      (bei jedem Betreten des Auswahlmodus ein WLAN-Scan, ~2 s).
  * 1.2: WLAN-Seite nach Bluetooth: Netze in der Nähe mit Kanal und Signalbalken (passiver

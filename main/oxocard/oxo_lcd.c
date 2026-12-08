@@ -111,8 +111,9 @@ bool lcd_init(void) {
     return true;
 }
 
-/* UTF-8 -> Index in font_bits (ASCII 32..126, danach äöüÄÖÜß°) */
-static const uint16_t extra_cp[] = {0xe4, 0xf6, 0xfc, 0xc4, 0xd6, 0xdc, 0xdf, 0xb0};
+/* UTF-8 -> Index in font_bits (ASCII 32..126, danach die Zeichen aus font_extra_cp in font.h;
+ * font2.h hat dieselbe Reihenfolge) */
+#define extra_cp font_extra_cp
 static int next_glyph(const char **p) {
     const unsigned char *s = (const unsigned char *)*p;
     if (!*s) return -1;

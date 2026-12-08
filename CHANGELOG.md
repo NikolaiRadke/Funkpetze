@@ -2,6 +2,7 @@
 
 ## 1.2 (06.12.2026)
 
+- Interface also in French, Italian and Spanish (translations not yet checked by native speakers).
 - 2.4 GHz pick mode names the strongest Wi-Fi network on the marked channel (a 2-second Wi-Fi scan each time pick mode is entered).
 - New Wi-Fi page: nearby networks with channel and signal (passive scan, Funkpetze transmits nothing); one network can be located like a Bluetooth device.
 - Pick mode: up/down jumps from channel to channel (DECT 0–9, Wi-Fi 1–13), so any channel can be located, not only peaks.
