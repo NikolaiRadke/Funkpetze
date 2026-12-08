@@ -241,7 +241,7 @@ Funkpetze is a fork of ESP-SDR. You need ESP-IDF at commit `25fe69f946311abdaf9a
 Single image for flashing at 0x0:
 
     cd build-oxo
-    esptool --chip esp32 merge-bin -o funkpetze-oxocard.bin --flash-mode dio --flash-size 2MB \
+    esptool --chip esp32 merge-bin -o funkpetze-oxocard.bin --flash-mode dio --flash-size 8MB \
       --flash-freq 40m 0x1000 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin \
       0x10000 esp_sdr.bin
 
