@@ -49,7 +49,7 @@ def build(tmp):
     subprocess.run([cc, '-std=gnu11', '-w', '-I' + str(tmp / 'stub'), '-I' + str(tmp), '-I' + str(HERE / 'bildschirm'),
                     '-I' + str(OXO), '-I' + str(MAIN / 'common'), '-I' + str(MAIN),
                     str(HERE / 'bildschirm' / 'szenen.c'), str(HERE / 'bildschirm' / 'sim.c'),
-                    str(OXO / 'oxo_text.c'), '-o', str(exe), '-lm'], check=True)
+                    str(OXO / 'oxo_text.c'), str(OXO / 'oxo_oui.c'), '-o', str(exe), '-lm'], check=True)
     return exe
 
 

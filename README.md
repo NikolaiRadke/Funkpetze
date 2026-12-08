@@ -165,6 +165,9 @@ network is scanned, which gives about six readings per second. Unlike locating a
 follows exactly one router, no matter who else uses the channel. The distance levels are the Bluetooth ones;
 routers usually transmit stronger, so they tend to read too close. Warmer/colder is not affected.
 
+When locating, the line under the name also shows the manufacturer from the router's address (IEEE OUI lists,
+e.g. "AVM"). Guest networks and phone hotspots often use a random address; then no manufacturer is shown.
+
 ### Mobile phones: LTE B1 and 2.5 GHz/B7
 
 | | |
@@ -287,6 +290,8 @@ Funkpetze is free and open source. If you like it, a coffee keeps it going:
   [xiaomi-ble](https://github.com/Bluetooth-Devices/xiaomi-ble) (Apache-2.0); 16-bit UUIDs and company names from the
   Bluetooth SIG assigned numbers. Only the formats were used, no code; the test packets for BTHome and MiBeacon come from
   the tests of bthome-ble and xiaomi-ble.
+- **Wi-Fi manufacturers:** IEEE OUI lists (MA-L, MA-M, MA-S), taken from Wireshark's `epan/manuf-data.c`
+  (GPL-2.0-or-later); only the full company names are used, shortened by `tools/mkoui.py`.
 - **Start image:** phone icon from Material Icons "call" (Apache-2.0)
 
 Like ESP-SDR, Funkpetze is licensed under the **GNU General Public License, version 3 or later**

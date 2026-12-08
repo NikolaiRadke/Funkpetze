@@ -99,6 +99,7 @@
 #include "oxo_lcd.h"
 #include "oxo_ble.h"
 #include "oxo_wifi.h"
+#include "oxo_oui.h"
 #include "oxo_text.h"
 #include "splash.h"
 #include "nvs.h"
@@ -1446,8 +1447,11 @@ static void draw_wifi_lock(void) {
     wifi_net_t w;
     bool found = wifi_get(wifi_bssid, &w);
     uint32_t age = found ? (uint32_t)((esp_timer_get_time() - w.seen_us) / 1000000) : 0;
-    char sub[16];
-    snprintf(sub, sizeof(sub), "%s%d", TR(S_CH_SHORT), found ? w.channel : 0);
+    /* Kanal und Hersteller aus der Adresse (keiner bei Zufallsadresse); draw_locate hängt die
+     * dBm an. Hersteller auf 14 Zeichen gekürzt, damit "K13  ...  -100 dBm" in 240 px passt. */
+    char sub[40];
+    const char *mk = oui_vendor(wifi_bssid);
+    snprintf(sub, sizeof(sub), "%s%d%s%.14s", TR(S_CH_SHORT), found ? w.channel : 0, mk ? "  " : "", mk ? mk : "");
     draw_locate(TR(S_WIFI_LOCK), found, age, found ? w.rssi_raw : 0, found ? w.hits : 0,
                 wifi_lock_label[0] ? wifi_lock_label : TR(S_HIDDEN), wifi_lock_label[0] ? C_TEXT : C_DIM, sub, NULL);
 }

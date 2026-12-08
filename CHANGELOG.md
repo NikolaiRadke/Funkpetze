@@ -8,6 +8,7 @@
 - Trackers show how long they have been heard without a break (list and locate view).
 - Device test also checks 2484–2500 MHz above the Wi-Fi band (for example nRF24 radio modules); LTE stays out.
 - Bluetooth list names the company for about 4000 manufacturer IDs (Bluetooth SIG list) instead of "Company 0A12".
+- Wi-Fi locate shows the router's manufacturer from its address (IEEE OUI lists); app partition now 4 MB instead of 1 MB.
 - Device test: the hint "pull the plug" is gone; switching off is enough (for standby see the README tip).
 
 ## 1.2 (06.12.2026)

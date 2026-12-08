@@ -71,7 +71,7 @@ if(IDF_TARGET STREQUAL "esp32")
     list(APPEND dependencies esp_lcd esp_driver_spi bt)
 endif()
 if(CONFIG_ESP_SDR_OXOCARD)
-    list(APPEND sources "oxocard/oxo_lcd.c" "oxocard/oxo_ui.c" "oxocard/oxo_ble.c" "oxocard/oxo_ble_cat.c" "oxocard/oxo_wifi.c" "oxocard/oxo_text.c")
+    list(APPEND sources "oxocard/oxo_lcd.c" "oxocard/oxo_ui.c" "oxocard/oxo_ble.c" "oxocard/oxo_ble_cat.c" "oxocard/oxo_oui.c" "oxocard/oxo_wifi.c" "oxocard/oxo_text.c")
 endif()
 
 idf_component_register(SRCS "${receiver}" ${sources}
