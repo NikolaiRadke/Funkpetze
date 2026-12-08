@@ -185,8 +185,9 @@ picture the yellow line still holds the maximum from before.)
 1. Place the Funkpetze **right next to** the device (within 30 cm) and switch the device on. Center.
 2. Funkpetze measures and tells you when it has enough data. Switch the device **off**. Center.
 3. Switch it **on** again, wait until it is running, center.
-4. Result: **TRANSMITS if ON** with the band (DECT or 2.4 GHz), or **no difference**. The test covers DECT, Wi-Fi
-   and Bluetooth, not mobile phones (see above).
+4. Result: **TRANSMITS if ON** with the band (DECT, 2.4 GHz or 2.5 GHz), or **no difference**. The test covers DECT, Wi-Fi
+   and Bluetooth, not mobile phones (see above). 2.5 GHz means 2484–2500 MHz just above the Wi-Fi band, used by
+   radio modules such as the nRF24L01.
 
 Each measurement takes at least 10 seconds; the first one extends itself up to 30 seconds if the device only
 transmits now and then. Funkpetze only reports a finding if the signal follows your switching in all three
