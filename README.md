@@ -10,8 +10,8 @@ path of the ESP32's own Wi-Fi/Bluetooth receiver to capture raw I/Q samples. Fun
 interface on top, so everything runs on the Oxocard itself, without a PC.
   
 🆕 What's new?  
-* **08.12.2026** Release **V1.3**: Added LTE B1 and B7 and Bluetooth vendor names.  
-    -- More news? Check the [newsblog](https://github.com/NikolaiRadke/Funkpetze/blob/main/NEWS.md).  
+* **08.12.2026** Release **V1.3**: device types and time nearby for trackers, manufacturer names for Bluetooth and Wi-Fi, mobile phone pages up to 2570 MHz and a device test that also covers 2484–2500 MHz.
+      -- More news? Check the [newsblog](https://github.com/NikolaiRadke/Funkpetze/blob/main/NEWS.md).  
   
 ## What it does
 
